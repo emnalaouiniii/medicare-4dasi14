@@ -4,7 +4,6 @@ title patient-service - Diagramme de classes
 package "patient-service (MySQL)" {
 class Patient <<Entity>> {
   - id : Long
-  - keycloakId : String
   - firstName : String
   - lastName : String
   - birthDate : LocalDate

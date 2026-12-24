@@ -1,0 +1,479 @@
+﻿==========================================================================
+  MEDICARE – EXPLICATION DES MICROSERVICES, DE DOCKER ET DES TESTS
+  Projet Architecture Web Distribuée – ESPRIT 4DAS-I14
+==========================================================================
+
+SOMMAIRE
+  1. Vue d'ensemble
+  2. Infrastructure : eureka-server et api-gateway
+  3. Les 8 microservices (2 entités chacun)
+  4. Authentification : Keycloak (sign up / login / logout, JWT, localStorage)
+  5. Communication entre microservices (OpenFeign)
+  6. Gestion des erreurs
+  7. Docker : 10 Dockerfile (Maven dans l'image), docker-compose, partage
+  8. Lancer et tester (front, Keycloak, Swagger)
+  9. Questions possibles du professeur + réponses
+
+
+==========================================================================
+1. VUE D'ENSEMBLE
+==========================================================================
+
+MediCare est une plateforme médicale découpée en microservices
+Spring Boot 3.3.5 / Spring Cloud 2023.0.3 / Java 17.
+
+  FRONT Angular :4200  (nginx : /api -> gateway)        KEYCLOAK :8180
+  Swagger, Postman                                      (comptes, JWT)
+          |                                                  ^
+          v                                                  | user-service
+  API GATEWAY :5000  ---- interroge ---->  EUREKA SERVER :8761
+          |                                (annuaire des services)
+          v
+  +-----------------+-------------------+----------------------+
+  | user :8081      | appointment :8083 | medical-record :8084 |
+  | MySQL           | MySQL             | MongoDB              |
+  +-----------------+-------------------+----------------------+
+  | prescription    | billing :8086     | notification :8087   |  form :8088
+  | :8085 PostgreSQL| PostgreSQL        | MongoDB              |  MySQL
+  +-----------------+-------------------+----------------------+
+  | certificate :8089 MySQL (demandes + certificats)           |
+  +-----------------+-------------------+----------------------+
+
+Principes :
+  - Database per service : chaque microservice a sa propre base.
+  - Persistance polyglotte : MySQL, PostgreSQL, MongoDB.
+  - Chaque microservice a exactement 2 entités (ou 2 documents MongoDB).
+  - Couches : controller -> service -> repository -> base,
+    + dto (records validés) + exception (GlobalExceptionHandler).
+
+
+==========================================================================
+2. INFRASTRUCTURE
+==========================================================================
+
+eureka-server (8761) : annuaire. Chaque service s'y enregistre avec son nom
+  et envoie un heartbeat toutes les 30 s. http://localhost:8761
+
+api-gateway (5000) : point d'entrée unique (Spring Cloud Gateway).
+  /api/auth/**, /api/users/**, /api/availabilities/**   -> lb://USER-SERVICE
+  /api/appointments/**                                  -> lb://APPOINTMENT-SERVICE
+  /api/medical-records/**                               -> lb://MEDICAL-RECORD-SERVICE
+  /api/prescriptions/**                                 -> lb://PRESCRIPTION-SERVICE
+  /api/invoices/**                                      -> lb://BILLING-SERVICE
+  /api/notifications/**, /api/notification-templates/** -> lb://NOTIFICATION-SERVICE
+  /api/forms/**                                         -> lb://FORM-SERVICE
+  /api/certificates/**                                  -> lb://CERTIFICATE-SERVICE
+  "lb://" = nom résolu par Eureka + répartition de charge.
+  Swagger centralisé : http://localhost:5000/swagger-ui.html
+  (liste "Select a definition" en haut à droite pour choisir le service).
+
+
+==========================================================================
+3. LES 8 MICROSERVICES (2 ENTITÉS CHACUN)
+==========================================================================
+
+--------------------------------------------------------------------------
+3.1 USER-SERVICE (8081, MySQL medicare_user_db)
+    Remplace patient-service + doctor-service : patients et médecins sont
+    des utilisateurs avec un rôle (PATIENT ou DOCTOR).
+--------------------------------------------------------------------------
+Entité 1 – User : id, keycloakId (lien vers le compte Keycloak), firstName,
+  lastName, email (unique), phone, role (PATIENT/DOCTOR),
+  (le mot de passe n'est PAS dans MySQL : il est dans Keycloak),
+  champs patient : birthDate, gender, bloodType,
+  champs médecin : speciality, consultationFee ; createdAt, updatedAt.
+Entité 2 – Availability : id, doctor (ManyToOne User), date, startTime,
+  endTime, status (FREE/BOOKED), version (@Version, verrou optimiste).
+
+Endpoints :
+  POST   /api/auth/signup                      inscription : compte Keycloak + MySQL -> token
+  POST   /api/auth/login                       connexion (Keycloak) -> token JWT + refreshToken
+  POST   /api/auth/logout                      déconnexion {refreshToken} -> 204
+  GET    /api/auth/me                          profil (en-tête Authorization: Bearer <token>)
+  GET    /api/users?role=DOCTOR&speciality=... lister
+  GET    /api/users/{id}                       détail
+  GET    /api/users/{id}/exists?role=PATIENT   true/false (pour les autres services)
+  PUT    /api/users/{id}                       modifier le profil
+  DELETE /api/users/{id}                       supprimer (créneaux + compte Keycloak)
+  POST   /api/users/{doctorId}/availabilities  créer un créneau
+  GET    /api/users/{doctorId}/availabilities  créneaux (?date=&onlyFree=true)
+  GET    /api/availabilities/{slotId}          détail d'un créneau
+  PATCH  /api/availabilities/{slotId}/book     réserver (appelé par appointment)
+  PATCH  /api/availabilities/{slotId}/release  libérer (annulation)
+  DELETE /api/availabilities/{slotId}          supprimer un créneau libre
+Règles : email unique (409), médecin = spécialité + tarif obligatoires (400),
+  créneau seulement pour un DOCTOR (400), pas de chevauchement (409),
+  créneau déjà réservé (409).
+
+--------------------------------------------------------------------------
+3.2 APPOINTMENT-SERVICE (8083, MySQL)
+--------------------------------------------------------------------------
+Entité 1 – Appointment : id, patientId, doctorId, availabilityId, dateTime,
+  reason, status (PENDING, CONFIRMED, CANCELLED, COMPLETED).
+Entité 2 – AppointmentHistory : id, appointment (ManyToOne), oldStatus,
+  newStatus, comment, changedAt -> historique de chaque changement de statut.
+Endpoints : POST /api/appointments, GET (?status), GET /{id},
+  GET /patient/{id}, GET /doctor/{id}?date, PUT /{id}, PATCH /{id}/cancel,
+  PATCH /{id}/complete, GET /{id}/history, DELETE /{id}.
+Réservation : vérifie patient + médecin (Feign user-service), vérifie que le
+  créneau est FREE et appartient au médecin, le réserve (PATCH book), puis
+  enregistre le rendez-vous + une ligne d'historique.
+
+--------------------------------------------------------------------------
+3.3 MEDICAL-RECORD-SERVICE (8084, MongoDB medicare_record_db)
+--------------------------------------------------------------------------
+Document 1 – MedicalRecord (collection medical_records) : id, patientId
+  (unique), bloodPressure, antecedents[], allergies[], dates.
+Document 2 – Consultation (collection consultations) : id, recordId,
+  patientId, doctorId, appointmentId, date, diagnosis, notes.
+Endpoints : POST/GET /api/medical-records, GET /{id}, GET /patient/{id},
+  PUT /{id}, DELETE /{id} (supprime aussi les consultations),
+  POST/GET /{id}/consultations, PUT/DELETE /consultations/{consultationId}.
+
+--------------------------------------------------------------------------
+3.4 PRESCRIPTION-SERVICE (8085, PostgreSQL)
+--------------------------------------------------------------------------
+Entité 1 – Prescription : patientId, doctorId, appointmentId, notes,
+  issueDate, status (ISSUED/DISPENSED), items.
+Entité 2 – PrescriptionItem : medicationName, dosage, duration
+  (OneToMany cascade ALL + orphanRemoval).
+Endpoints : CRUD /api/prescriptions, GET /patient/{id}, PATCH /{id}/dispense.
+Règles : patient et médecin vérifiés (Feign), au moins un médicament (400),
+  ordonnance délivrée non modifiable (409).
+
+--------------------------------------------------------------------------
+3.5 BILLING-SERVICE (8086, PostgreSQL)
+--------------------------------------------------------------------------
+Entité 1 – Invoice : patientId, doctorId, appointmentId (unique), amount
+  NUMERIC(10,3), status (UNPAID/PAID/CANCELLED).
+Entité 2 – Payment : method (CARD/CASH), amount, paidAt (OneToOne).
+Endpoints : CRUD /api/invoices, GET /patient/{id}, GET /doctor/{id}, POST /{id}/pay,
+  PATCH /{id}/cancel.
+Règle : sans "amount", le montant = consultationFee du médecin, récupéré dans
+  user-service par Feign. Une seule facture par rendez-vous (409).
+
+--------------------------------------------------------------------------
+3.6 NOTIFICATION-SERVICE (8087, MongoDB)
+--------------------------------------------------------------------------
+Document 1 – Notification : recipientId, recipientEmail, type, channel
+  (EMAIL/IN_APP), subject, message, sentAt, read.
+Document 2 – NotificationTemplate : code (ex. RDV_CONFIRME), type, channel,
+  subject, body avec des variables {nom}, {date}...
+Endpoints : CRUD /api/notifications, PATCH /{id}/read,
+  GET /recipient/{id}/unread-count ;
+  CRUD /api/notification-templates, POST /api/notification-templates/{code}/send
+  (remplace les {variables} et crée la notification).
+
+--------------------------------------------------------------------------
+3.7 FORM-SERVICE (8088, MySQL medicare_form_db) – NOUVEAU
+    Deux questionnaires : un pour le patient, un pour le médecin.
+--------------------------------------------------------------------------
+Entité 1 – PatientQuestionnaire (rempli par le PATIENT avant la consultation) :
+  patientId, doctorId, appointmentId, symptoms, symptomDuration,
+  painLevel (0 à 10), currentTreatments, allergies, comments, submittedAt.
+Entité 2 – DoctorQuestionnaire (rempli par le MÉDECIN après la consultation) :
+  doctorId, patientId, appointmentId, examination, diagnosis, treatmentPlan,
+  recommendations, followUpRequired, followUpDate, createdAt.
+Endpoints : CRUD /api/forms/patient et CRUD /api/forms/doctor
+  (?patientId= ou ?doctorId= pour filtrer).
+Règles : patient et médecin vérifiés dans user-service (404 sinon),
+  followUpDate obligatoire si followUpRequired = true (400).
+
+
+3.8 CERTIFICATE-SERVICE (8089, MySQL medicare_certificate_db) – NOUVEAU
+    Le patient demande un certificat, le médecin le délivre (ou refuse),
+    puis les deux peuvent l'imprimer.
+--------------------------------------------------------------------------
+Entité 1 – CertificateRequest (demande du PATIENT) : patientId, doctorId,
+  appointmentId (optionnel), type (MEDICAL, ARRET_TRAVAIL, APTITUDE_SPORT,
+  PRESENCE), reason, status (PENDING / APPROVED / REJECTED), doctorComment,
+  requestedAt, processedAt.
+Entité 2 – Certificate (délivré par le MÉDECIN) : number (CERT-2026-00001),
+  request (OneToOne), patientId, doctorId, type, content (texte),
+  restDays, startDate, endDate (calculée), issuedAt.
+Endpoints :
+  POST   /api/certificates/requests              le patient demande (201)
+  GET    /api/certificates/requests?patientId= | ?doctorId=&status=PENDING
+  POST   /api/certificates/requests/{id}/issue   le médecin délivre -> Certificate (201)
+  PATCH  /api/certificates/requests/{id}/reject  le médecin refuse {comment}
+  DELETE /api/certificates/requests/{id}         annuler (pas si déjà délivrée : 409)
+  GET    /api/certificates?patientId= | ?doctorId=   certificats délivrés
+  GET    /api/certificates/{id} ; DELETE /api/certificates/{id}
+Règles : patient et médecin vérifiés dans user-service (OpenFeign, 404),
+  une demande déjà traitée ne peut plus être délivrée/refusée (409),
+  arrêt de travail = restDays > 0 et startDate obligatoires (400),
+  endDate = startDate + restDays - 1.
+
+IMPRESSION (front) : bouton « 🖨 Imprimer » sur les factures (patient ET
+  médecin) et sur les certificats délivrés. Le front ouvre un document A4
+  (en-tête MediCare, médecin, patient, montant ou texte du certificat,
+  signature) et lance l'impression du navigateur (ou « Enregistrer en PDF »).
+
+
+==========================================================================
+4. AUTHENTIFICATION AVEC KEYCLOAK (consigne du prof)
+==========================================================================
+Keycloak = serveur d'identité (conteneur quay.io/keycloak/keycloak:26.0,
+http://localhost:8180, console admin : admin / admin). Il garde les comptes,
+les mots de passe, les rôles et fabrique les tokens JWT.
+Keycloak n'est PAS appelé par le front : le front appelle la gateway (5000),
+la gateway envoie /api/auth/** à user-service, et c'est user-service qui
+parle à Keycloak.
+
+Configuration Keycloak (fichier Backend/docker/keycloak/medicare-realm.json,
+importé automatiquement au démarrage avec "start-dev --import-realm") :
+  - realm  : medicare
+  - rôles  : PATIENT, DOCTOR
+  - client medicare-app  : public, "Direct access grants" activé
+                           -> login avec email + mot de passe (le formulaire
+                              de login est celui du front)
+  - client user-service  : confidentiel (secret), "Service accounts" activé,
+                           rôles manage-users / view-users -> peut CRÉER des
+                           comptes par l'API d'administration Keycloak
+
+Parcours :
+  1. INSCRIPTION (page /signup du front) -> POST /api/auth/signup
+       user-service : a) vérifie que l'email n'existe pas (409 sinon)
+                      b) crée le compte dans KEYCLOAK (email + mot de passe)
+                      c) donne le rôle PATIENT ou DOCTOR dans Keycloak
+                      d) enregistre le profil dans MySQL avec le keycloakId
+                      e) connecte directement l'utilisateur (token)
+       => le compte existe dans Keycloak ET dans la base de données.
+       Si l'étape d) échoue, le compte Keycloak est supprimé (pas de doublon
+       à moitié créé).
+  2. LOGIN (page /login : email + mot de passe) -> POST /api/auth/login
+       user-service demande un token à Keycloak (grant_type=password,
+       client medicare-app). Réponse : token (JWT d'accès, 1 h),
+       refreshToken, profil. Mauvais mot de passe -> 401.
+  3. SESSION : le front enregistre dans le localStorage du navigateur :
+       medicare.token, medicare.refreshToken, medicare.user, medicare.expiresAt
+       Voir : F12 > Application > Local Storage > http://localhost:4200
+       À chaque appel, l'intercepteur Angular ajoute
+       "Authorization: Bearer <token>". Après F5, la session reste ouverte.
+  4. LOGOUT (bouton ⎋) -> POST /api/auth/logout {refreshToken}
+       Keycloak ferme la session, puis le front vide le localStorage et
+       revient au login. Le token ne marche plus (GET /api/auth/me -> 401).
+  5. GET /api/auth/me : user-service demande à Keycloak (userinfo) si le
+     token est valide, puis renvoie le profil MySQL.
+
+Voir les comptes : http://localhost:8180 > admin/admin > realm "medicare" >
+Users (chaque inscription du front apparaît ici) ; et dans MySQL (port 3307)
+la table medicare_user_db.users avec la colonne keycloak_id.
+
+
+==========================================================================
+5. COMMUNICATION ENTRE MICROSERVICES (OpenFeign)
+==========================================================================
+  appelant                 -> appel vers user-service
+  -------------------------------------------------------------------------
+  appointment-service      GET /api/users/{id}/exists?role=   (patient, médecin)
+                           GET /api/availabilities/{slotId}
+                           PATCH /api/availabilities/{slotId}/book | release
+  medical-record-service   GET /api/users/{id}/exists?role=
+  prescription-service     GET /api/users/{id}/exists?role=
+  billing-service          GET /api/users/{id}  (tarif du médecin)
+  form-service             GET /api/users/{id}/exists?role=
+  certificate-service      GET /api/users/{id}/exists?role=
+  @FeignClient(name = "USER-SERVICE") : le nom est résolu par Eureka.
+  feign-hc5 (Apache HttpClient 5) est ajouté car le client par défaut ne
+  supporte pas PATCH.
+
+
+==========================================================================
+6. GESTION DES ERREURS
+==========================================================================
+  201 création | 200 lecture/modification | 204 suppression
+  400 données invalides | 401 identifiants ou token invalides
+  404 ressource introuvable | 409 règle métier (doublon, déjà réservé...)
+  503 service distant ou base indisponible | 500 erreur inattendue
+  Toujours un JSON : timestamp, status, error, message, path, fieldErrors.
+
+
+==========================================================================
+7. DOCKER (schéma du prof)
+==========================================================================
+
+Le schéma du prof :
+  - Tout le projet est dans UN fichier docker-compose.yml.
+  - Chaque microservice devient une IMAGE construite avec un Dockerfile.
+  - Les numéros = l'ordre de démarrage :
+      (1) Eureka   (2) bases de données (images MySQL, PostgreSQL, MongoDB)
+      (3) microservices   (4) API Gateway   (5) Front
+  - On fait le build, puis on partage les images (Docker Hub).
+
+Utilité du Dockerfile : c'est la "recette" qui fabrique l'IMAGE d'un
+service. L'image contient tout ce qu'il faut pour le lancer (Java + le .jar
+ou nginx + le site Angular) : elle tourne pareil sur n'importe quel PC qui a
+Docker, sans installer Java, Maven, Node, MySQL...
+
+11 Dockerfile : eureka-server, api-gateway, user, appointment,
+medical-record, prescription, billing, notification, form, certificate
+(Backend/*/Dockerfile) et le front (Frontend/medicare-front/Dockerfile).
+
+Dockerfile d'un microservice (ex. user-service), en 2 étapes :
+  # Étape 1 : image qui contient Maven + Java 17
+  FROM maven:3.9-eclipse-temurin-17 AS build
+  WORKDIR /app                         <- dossier de travail dans l'image
+  COPY pom.xml .                       <- copie du projet dans /app
+  COPY src ./src
+  RUN mvn -B clean package -DskipTests <- Maven crée target/user-service-0.0.1-SNAPSHOT.jar
+  # Étape 2 : image finale, seulement Java 17 (plus légère)
+  FROM eclipse-temurin:17-jre
+  WORKDIR /app
+  COPY --from=build /app/target/user-service-0.0.1-SNAPSHOT.jar app.jar
+  EXPOSE 8081                          <- port du microservice
+  ENTRYPOINT ["java", "-jar", "app.jar"]  <- commande : lance le .jar
+  => Plus besoin de "mvn clean install" sur le PC : Maven tourne DANS Docker.
+     L'étape 2 évite de garder Maven et le code source dans l'image finale.
+
+Dockerfile du front : étape 1 node:20 (npm ci + ng build), étape 2
+nginx:alpine qui sert le site sur le port 80 et redirige /api vers
+api-gateway:5000.
+
+docker-compose.yml (dossier Backend) : 15 conteneurs
+  - mysql:8.0      (port PC 3307)  : bases user, appointment, form
+  - postgres:16    (port PC 5433)  : bases prescription, billing
+  - mongo:7        (port PC 27018) : bases record, notification
+  - keycloak:26.0  (port PC 8180)  : realm medicare importé
+  - eureka-server 8761, api-gateway 5000
+  - user 8081, appointment 8083, medical-record 8084, prescription 8085,
+    billing 8086, notification 8087, form 8088, certificate 8089
+  - frontend 4200 (nginx)
+  Entre conteneurs, on utilise le NOM du service comme adresse :
+    DB_HOST=mysql, EUREKA_URL=http://eureka-server:8761/eureka/,
+    KEYCLOAK_URL=http://keycloak:8080, nginx -> http://api-gateway:5000
+  depends_on + healthcheck : un microservice démarre quand sa base est prête.
+  restart: on-failure : il redémarre s'il plante. Volumes : les données
+  restent après "docker compose down".
+
+Ports vérifiés (front -> gateway) : le front appelle /api/... sur son
+propre port ; nginx (Docker) ou proxy.conf.json (ng serve) transmet à
+http://localhost:5000 = port de l'API Gateway. Le front ne connaît aucun
+port de microservice : c'est la gateway qui route.
+
+Build puis partage (Docker Hub) :
+  1. scripts\docker-demarrer.bat : docker compose build (les 11 images
+     medicare/...) puis docker compose up -d
+  2. scripts\docker-partager.bat : demande l'identifiant Docker Hub,
+     docker login, puis pour chaque image :
+        docker tag  medicare/user-service  <identifiant>/medicare-user-service:v1.0
+        docker push <identifiant>/medicare-user-service:v1.0
+  3. Un autre membre : docker pull <identifiant>/medicare-user-service:v1.0
+
+
+==========================================================================
+8. LANCER ET TESTER
+==========================================================================
+Avec Docker (Docker Desktop ouvert, services IntelliJ arrêtés) :
+  scripts\docker-demarrer.bat      build des 11 images + docker compose up -d
+  scripts\docker-mettre-a-jour.bat après une modification du code
+  scripts\docker-arreter.bat       docker compose down
+  scripts\test-docker.bat          test complet via la gateway (Keycloak inclus)
+  scripts\docker-partager.bat      envoyer les images sur Docker Hub
+  Attendre environ 2 minutes que tout soit UP dans Eureka.
+
+  Front     : http://localhost:4200  (S'inscrire, se connecter, se déconnecter)
+  Keycloak  : http://localhost:8180  (admin / admin, realm medicare > Users)
+  Swagger   : http://localhost:5000/swagger-ui.html
+  Eureka    : http://localhost:8761
+
+Démo conseillée devant le prof :
+  1. Front > S'inscrire (patient) -> page patient.
+  2. F12 > Application > Local Storage : medicare.token, medicare.refreshToken.
+  3. Keycloak > realm medicare > Users : le compte est là (rôle PATIENT).
+  4. MySQL 3307 > medicare_user_db.users : même email + keycloak_id.
+  5. Bouton déconnexion -> localStorage vidé, retour au login.
+  6. Login avec email + mot de passe -> de nouveau connecté.
+
+Sans Docker (IntelliJ) : lancer au moins Keycloak avec Docker
+  (docker compose up -d keycloak), XAMPP MySQL + scripts\start-databases.bat,
+  puis "MediCare - Tout lancer" ; front : npm install puis npm start.
+
+Voir TESTS-SWAGGER-201.txt pour les JSON à copier dans Swagger.
+
+
+==========================================================================
+9. QUESTIONS POSSIBLES DU PROFESSEUR + RÉPONSES
+==========================================================================
+Q. Pourquoi avoir fusionné patient et médecin dans user-service ?
+R. Les deux sont des utilisateurs qui s'inscrivent et se connectent de la même
+   façon. Un seul service gère les comptes, les mots de passe, les tokens et
+   les rôles. Les champs spécifiques dépendent du rôle.
+
+Q. Où est stocké le mot de passe ?
+R. Dans Keycloak (haché par Keycloak), pas dans MySQL. MySQL garde le profil
+   et le keycloakId qui relie les deux.
+
+Q. Pourquoi Keycloak ?
+R. C'est un serveur d'identité standard (OpenID Connect / OAuth2) : il gère
+   les comptes, mots de passe, rôles, sessions et tokens. On n'écrit pas
+   nous-mêmes la sécurité des mots de passe.
+
+Q. Pourquoi le front ne parle pas directement à Keycloak ?
+R. Consigne du prof : Keycloak n'est pas dans le front. Le front envoie
+   l'inscription et le login à la gateway ; user-service crée le compte dans
+   Keycloak et dans la base, et renvoie le token.
+
+Q. Qu'est-ce qu'un JWT ? Où est-il gardé ?
+R. Un token signé par Keycloak en 3 parties (header.payload.signature) :
+   email, rôles, date d'expiration. Le front le garde dans le localStorage
+   (F12 > Application) et l'envoie dans "Authorization: Bearer ...".
+
+Q. Que fait le logout ?
+R. POST /api/auth/logout avec le refreshToken : Keycloak ferme la session,
+   puis le front supprime medicare.token / refreshToken / user du localStorage.
+
+Q. Qu'est-ce qu'un realm, un client ?
+R. Realm = espace isolé (utilisateurs, rôles) : "medicare". Client = une
+   application qui utilise Keycloak : medicare-app (login) et user-service
+   (création des comptes avec son compte de service).
+
+Q. À quoi sert le Dockerfile ?
+R. À fabriquer l'image du service : FROM image de base (Maven), copie du
+   projet dans /app, mvn package, puis image Java avec le .jar, EXPOSE du port
+   et la commande java -jar. Avec 2 étapes, l'image finale est légère.
+
+Q. Différence entre image et conteneur Docker ?
+R. L'image est le modèle (Java + .jar), construite avec le Dockerfile. Le
+   conteneur est une instance qui tourne à partir de l'image. Une image peut
+   lancer plusieurs conteneurs.
+
+Q. À quoi sert docker-compose ?
+R. À décrire et lancer toute l'application en une commande : bases, Eureka,
+   gateway et microservices, avec leurs ports, variables, dépendances et réseau.
+
+Q. Comment les conteneurs se trouvent-ils ?
+R. docker compose crée un réseau commun : chaque service est joignable par son
+   nom (mysql, eureka-server...). Les microservices s'enregistrent ensuite dans
+   Eureka, et la gateway et Feign les trouvent par leur nom.
+
+Q. Que fait EXPOSE ? Et "ports: 8081:8081" ?
+R. EXPOSE documente le port écouté dans le conteneur. "ports" publie ce port
+   sur le PC : PORT_PC:PORT_CONTENEUR (ex. 3307:3306 pour MySQL).
+
+Q. Pourquoi depends_on + healthcheck ?
+R. Pour démarrer un microservice seulement quand sa base répond. Sinon il
+   plante au démarrage (connexion refusée).
+
+Q. Pourquoi un microservice à part pour les certificats ?
+R. Chaque microservice doit avoir 2 entités : certificate-service a la
+   demande (CertificateRequest, créée par le patient) et le certificat
+   (Certificate, rédigé par le médecin). Une demande donne au plus un
+   certificat (OneToOne). Le service a sa propre base (database per service).
+
+Q. Comment marche l'impression ?
+R. Côté front : on construit un document HTML A4 avec les données des
+   microservices (facture de billing-service ou certificat de
+   certificate-service + noms de user-service), puis window.print().
+   Le navigateur permet d'imprimer ou d'enregistrer en PDF.
+
+Q. Pourquoi 2 questionnaires dans form-service ?
+R. Le patient décrit ses symptômes avant la consultation ; le médecin note son
+   examen, son diagnostic et son traitement après. Les deux sont liés au même
+   rendez-vous et vérifiés dans user-service.
+
+Q. Comment pousser une image sur Docker Hub ?
+R. scripts\docker-partager.bat : docker login, puis
+   docker tag medicare/user-service <user>/medicare-user-service:v1.0,
+   puis docker push <user>/medicare-user-service:v1.0. Sur une autre machine (ex.
+   KillerCoda) : docker pull, puis docker run -p 8081:8081 ...

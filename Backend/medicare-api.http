@@ -1,0 +1,112 @@
+### Scénario complet MediCare via la Gateway (IntelliJ HTTP Client : bouton ▶ à gauche de chaque requête)
+@gw = http://localhost:5000
+
+### 1. Créer une spécialité -> 201
+POST {{gw}}/api/specialities
+Content-Type: application/json
+
+{ "name": "Cardiologie", "description": "Maladies du cœur et des vaisseaux" }
+
+### 2. Créer un médecin -> 201
+POST {{gw}}/api/doctors
+Content-Type: application/json
+
+{
+  "firstName": "Leila",
+  "lastName": "Mansour",
+  "phone": "+21622111222",
+  "email": "leila.mansour@medicare.tn",
+  "consultationFee": 60.000,
+  "specialityId": 1
+}
+
+### 3. Ajouter un créneau au médecin 1 -> 201
+POST {{gw}}/api/doctors/1/availabilities
+Content-Type: application/json
+
+{ "date": "2026-12-15", "startTime": "09:00", "endTime": "09:30" }
+
+### 4. Créneaux libres du médecin -> 200
+GET {{gw}}/api/doctors/1/availabilities?onlyFree=true
+
+### 5. Réserver un rendez-vous (patient 2, médecin 1, créneau 1) -> 201
+POST {{gw}}/api/appointments
+Content-Type: application/json
+
+{ "patientId": 2, "doctorId": 1, "availabilityId": 1, "reason": "Douleurs thoraciques" }
+
+### 6. Réserver le même créneau une 2e fois -> 409
+POST {{gw}}/api/appointments
+Content-Type: application/json
+
+{ "patientId": 3, "doctorId": 1, "availabilityId": 1, "reason": "Contrôle" }
+
+### 7. Facture du rendez-vous 1 (tarif lu chez doctor-service) -> 201
+POST {{gw}}/api/invoices
+Content-Type: application/json
+
+{ "patientId": 2, "doctorId": 1, "appointmentId": 1 }
+
+### 8. Payer la facture 1 -> 200
+POST {{gw}}/api/invoices/1/pay
+Content-Type: application/json
+
+{ "method": "CARD" }
+
+### 9. Créer le dossier médical du patient 2 -> 201 (MongoDB)
+POST {{gw}}/api/medical-records
+Content-Type: application/json
+
+{ "patientId": 2, "bloodPressure": "12/8", "antecedents": ["Hypertension"] }
+
+### 10. Dossier du patient 2 -> 200 (copier son "id" pour l'étape suivante)
+GET {{gw}}/api/medical-records/patient/2
+
+### 11. Ajouter une consultation (remplacer RECORD_ID) -> 201
+POST {{gw}}/api/medical-records/RECORD_ID/consultations
+Content-Type: application/json
+
+{ "appointmentId": 1, "doctorId": 1, "diagnosis": "Angine de poitrine stable", "notes": "ECG normal" }
+
+### 12. Rédiger une ordonnance -> 201
+POST {{gw}}/api/prescriptions
+Content-Type: application/json
+
+{
+  "patientId": 2,
+  "doctorId": 1,
+  "appointmentId": 1,
+  "notes": "Revoir dans 1 mois",
+  "items": [
+    { "medicationName": "Aspirine 100 mg", "dosage": "1 comprimé le matin", "duration": "30 jours" },
+    { "medicationName": "Bisoprolol 5 mg", "dosage": "1 comprimé le soir", "duration": "30 jours" }
+  ]
+}
+
+### 13. Délivrer l'ordonnance 1 (pharmacien) -> 200
+PATCH {{gw}}/api/prescriptions/1/dispense
+
+### 14. Notification au patient 2 -> 201 (MongoDB)
+POST {{gw}}/api/notifications
+Content-Type: application/json
+
+{
+  "recipientId": "2",
+  "recipientEmail": "amine.benali@mail.tn",
+  "type": "APPOINTMENT_CONFIRMED",
+  "channel": "EMAIL",
+  "subject": "Rendez-vous confirmé",
+  "message": "Votre rendez-vous du 15/12/2026 à 09:00 avec Dr Mansour est confirmé."
+}
+
+### 15. Notifications non lues du patient 2 -> 200
+GET {{gw}}/api/notifications?recipientId=2&onlyUnread=true
+
+### 16. Annuler le rendez-vous 1 (libère le créneau) -> 200
+PATCH {{gw}}/api/appointments/1/cancel
+
+### 17. Patient inexistant -> 404
+POST {{gw}}/api/appointments
+Content-Type: application/json
+
+{ "patientId": 999, "doctorId": 1, "availabilityId": 1 }

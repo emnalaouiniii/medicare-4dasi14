@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="5 - Medical-record (8084)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="tn.esprit.medicare.record.MedicalRecordServiceApplication" />
+    <module name="medical-record-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MediCare - Tout lancer" type="CompoundRunConfigurationType">
+    <toRun name="1 - Eureka (8761)" type="Application" />
+    <toRun name="2 - Gateway (5000)" type="Application" />
+    <toRun name="3 - User (8081)" type="Application" />
+    <toRun name="4 - Appointment (8083)" type="Application" />
+    <toRun name="5 - Medical-record (8084)" type="Application" />
+    <toRun name="6 - Prescription (8085)" type="Application" />
+    <toRun name="7 - Billing (8086)" type="Application" />
+    <toRun name="8 - Notification (8087)" type="Application" />
+    <toRun name="9 - Form (8088)" type="Application" />
+    <toRun name="10 - Certificate (8089)" type="Application" />
+  </configuration>
+</component>

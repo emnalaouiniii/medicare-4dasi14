@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="9 - Form (8088)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="tn.esprit.medicare.form.FormServiceApplication" />
+    <module name="form-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="10 - Certificate (8089)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="tn.esprit.medicare.certificate.CertificateServiceApplication" />
+    <module name="certificate-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -18,15 +18,16 @@
     <modules>
         <module>eureka-server</module>
         <module>api-gateway</module>
-        <module>patient-service</module>
-        <!-- À décommenter quand le service a son pom.xml :
-        <module>config-server</module>
-        <module>doctor-service</module>
+        <module>user-service</module>
         <module>appointment-service</module>
         <module>medical-record-service</module>
         <module>prescription-service</module>
         <module>billing-service</module>
         <module>notification-service</module>
+        <module>form-service</module>
+        <module>certificate-service</module>
+        <!-- À décommenter quand le service a son pom.xml :
+        <module>config-server</module>
         -->
     </modules>
 </project>

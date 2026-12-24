@@ -1,0 +1,205 @@
+﻿==========================================================================
+  MEDICARE - TESTER TOUS LES MICROSERVICES DANS SWAGGER (ordre conseillé)
+==========================================================================
+
+OÙ : http://localhost:5000/swagger-ui.html (Swagger de la gateway)
+     En haut à droite, "Select a definition" : choisir le service.
+
+POUR CHAQUE REQUÊTE : cliquer l'endpoint, puis "Try it out", effacer tout le
+body (Ctrl+A puis Suppr), coller le JSON, cliquer "Execute" et lire le Code.
+  POST (création) = 201   GET / PUT / PATCH = 200   DELETE = 204
+
+IMPORTANT : notez l'"id" renvoyé par chaque POST et remplacez les lettres
+D (médecin), P (patient), C (créneau), R (rendez-vous), M (dossier)
+par ces chiffres. Changez les emails si vous refaites un sign up (sinon 409).
+Keycloak doit être démarré (docker-demarrer.bat le lance : http://localhost:8180).
+
+
+--------------------------------------------------------------------------
+1) USER-SERVICE : inscription, connexion, créneaux
+--------------------------------------------------------------------------
+POST /api/auth/signup   (médecin)                                  -> 201
+{
+  "firstName": "Karim",
+  "lastName": "Jlassi",
+  "email": "karim.jlassi@medicare.tn",
+  "password": "secret123",
+  "phone": "+21671444555",
+  "role": "DOCTOR",
+  "speciality": "Dermatologie",
+  "consultationFee": 70
+}
+-> notez user.id = D
+
+POST /api/auth/signup   (patient)                                  -> 201
+{
+  "firstName": "Yasmine",
+  "lastName": "Gharbi",
+  "email": "yasmine.gharbi@mail.tn",
+  "password": "secret123",
+  "phone": "+21622888999",
+  "role": "PATIENT",
+  "birthDate": "2001-03-15",
+  "gender": "FEMALE",
+  "bloodType": "B_POS"
+}
+-> notez user.id = P
+
+POST /api/auth/login                                               -> 200
+{ "email": "yasmine.gharbi@mail.tn", "password": "secret123" }
+-> copiez "token" (JWT délivré par Keycloak) et "refreshToken"
+   (avec un mauvais mot de passe -> 401)
+
+GET  /api/auth/me                                                  -> 200
+     Authorization = Bearer <collez le token>
+
+Vérifier dans Keycloak : http://localhost:8180 (admin / admin) > realm
+"medicare" > Users : karim.jlassi@... et yasmine.gharbi@... existent
+(onglet Role mapping : DOCTOR / PATIENT).
+
+(À faire à la FIN des tests, sinon il faut se reconnecter)
+POST /api/auth/logout                                              -> 204
+{ "refreshToken": "<collez le refreshToken>" }
+-> ensuite GET /api/auth/me avec l'ancien token -> 401 (session fermée)
+
+GET  /api/users        role = DOCTOR                               -> 200
+
+POST /api/users/{doctorId}/availabilities    doctorId = D         -> 201
+{ "date": "2027-03-10", "startTime": "09:00", "endTime": "09:30" }
+-> notez id = C
+
+
+--------------------------------------------------------------------------
+2) APPOINTMENT-SERVICE
+--------------------------------------------------------------------------
+POST /api/appointments                                             -> 201
+{ "patientId": P, "doctorId": D, "availabilityId": C, "reason": "Consultation peau" }
+-> notez id = R  (refaire le même POST -> 409 créneau déjà réservé)
+
+GET  /api/appointments/{id}/history          id = R               -> 200
+
+
+--------------------------------------------------------------------------
+3) MEDICAL-RECORD-SERVICE
+--------------------------------------------------------------------------
+POST /api/medical-records                                          -> 201
+{ "patientId": P, "bloodPressure": "12/8", "antecedents": ["Eczéma"], "allergies": ["Pénicilline"] }
+-> notez id = M (texte)
+
+POST /api/medical-records/{id}/consultations     id = M           -> 201
+{ "appointmentId": R, "doctorId": D, "date": "2027-03-10T09:00:00", "diagnosis": "Eczéma léger", "notes": "Crème 7 jours" }
+
+GET  /api/medical-records/{id}/consultations     id = M           -> 200
+
+
+--------------------------------------------------------------------------
+4) PRESCRIPTION-SERVICE
+--------------------------------------------------------------------------
+POST /api/prescriptions                                            -> 201
+{
+  "patientId": P,
+  "doctorId": D,
+  "appointmentId": R,
+  "notes": "Eczéma",
+  "items": [ { "medicationName": "Crème cortisone", "dosage": "2 fois par jour", "duration": "7 jours" } ]
+}
+GET  /api/prescriptions/patient/{patientId}     patientId = P     -> 200
+
+
+--------------------------------------------------------------------------
+5) BILLING-SERVICE
+--------------------------------------------------------------------------
+POST /api/invoices        (sans amount : prix du médecin via Feign) -> 201
+{ "patientId": P, "doctorId": D, "appointmentId": R }
+-> notez id = F, "amount": 70
+
+POST /api/invoices/{id}/pay        id = F                          -> 200
+{ "method": "CARD" }
+
+
+--------------------------------------------------------------------------
+6) NOTIFICATION-SERVICE
+--------------------------------------------------------------------------
+POST /api/notification-templates                                   -> 201
+{ "code": "RDV_CONFIRME", "type": "APPOINTMENT_CONFIRMED", "channel": "EMAIL",
+  "subject": "RDV confirmé", "body": "Bonjour {nom}, votre RDV du {date} est confirmé." }
+
+POST /api/notification-templates/{code}/send     code = RDV_CONFIRME -> 201
+{ "recipientId": "P", "recipientEmail": "yasmine.gharbi@mail.tn",
+  "variables": { "nom": "Yasmine", "date": "10/03/2027" } }
+(remplacez "P" par l'id, entre guillemets)
+
+GET  /api/notifications/recipient/{recipientId}/unread-count       -> 200
+
+
+--------------------------------------------------------------------------
+7) FORM-SERVICE : questionnaire patient + questionnaire médecin
+--------------------------------------------------------------------------
+POST /api/forms/patient                                            -> 201
+{
+  "patientId": P,
+  "doctorId": D,
+  "appointmentId": R,
+  "symptoms": "Plaques rouges qui grattent",
+  "symptomDuration": "2 semaines",
+  "painLevel": 3,
+  "currentTreatments": "Aucun",
+  "allergies": "Pénicilline",
+  "comments": "Pire la nuit"
+}
+
+POST /api/forms/doctor                                             -> 201
+{
+  "doctorId": D,
+  "patientId": P,
+  "appointmentId": R,
+  "examination": "Plaques sèches sur les bras",
+  "diagnosis": "Eczéma atopique",
+  "treatmentPlan": "Crème cortisone 7 jours",
+  "recommendations": "Éviter les savons parfumés",
+  "followUpRequired": true,
+  "followUpDate": "2027-03-24"
+}
+
+GET  /api/forms/patient     patientId = P                          -> 200
+GET  /api/forms/doctor      doctorId = D                           -> 200
+
+
+==========================================================================
+TEST AUTOMATIQUE : scripts\test-docker.bat lance ces 28 requêtes et écrit
+le résultat dans scripts\test-docker.log (attendu : 28 OK, 0 KO).
+==========================================================================
+
+
+--------------------------------------------------------------------------
+8) CERTIFICATE-SERVICE : demande du patient, certificat du médecin
+--------------------------------------------------------------------------
+POST /api/certificates/requests                                    -> 201
+{
+  "patientId": P,
+  "doctorId": D,
+  "appointmentId": R,
+  "type": "ARRET_TRAVAIL",
+  "reason": "Justificatif pour mon employeur"
+}
+-> notez id = Q          (types : MEDICAL, ARRET_TRAVAIL, APTITUDE_SPORT, PRESENCE)
+
+GET  /api/certificates/requests     doctorId = D, status = PENDING  -> 200
+
+POST /api/certificates/requests/{id}/issue     id = Q              -> 201
+{
+  "content": "Présente un état de santé nécessitant un arrêt de travail.",
+  "restDays": 3,
+  "startDate": "2027-03-10"
+}
+-> number = CERT-2026-0000x, endDate = 2027-03-12
+   (refaire le même POST -> 409 : demande déjà traitée)
+
+Refuser une autre demande :
+PATCH /api/certificates/requests/{id}/reject                       -> 200
+{ "comment": "Une consultation est nécessaire avant ce certificat" }
+
+GET  /api/certificates              patientId = P                  -> 200
+
+Factures d'un médecin (billing-service) :
+GET  /api/invoices/doctor/{doctorId}    doctorId = D               -> 200

@@ -9,3 +9,16 @@ dist/
 .angular/
 .env
 .DS_Store
+
+# journal local du script des bases
+scripts/databases.log
+scripts/export.log
+scripts/import.log
+scripts/zip.log
+scripts/docker.log
+scripts/test-docker.log
+scripts/*.tgz
+scripts/diag.log
+Frontend/medicare-front/node_modules/
+Frontend/medicare-front/dist/
+Frontend/medicare-front/.angular/

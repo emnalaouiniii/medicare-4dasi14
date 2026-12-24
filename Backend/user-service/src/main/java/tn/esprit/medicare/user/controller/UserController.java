@@ -1,0 +1,83 @@
+package tn.esprit.medicare.user.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import tn.esprit.medicare.user.dto.AvailabilityRequest;
+import tn.esprit.medicare.user.dto.AvailabilityResponse;
+import tn.esprit.medicare.user.dto.UserResponse;
+import tn.esprit.medicare.user.dto.UserUpdateRequest;
+import tn.esprit.medicare.user.enums.Role;
+import tn.esprit.medicare.user.service.AvailabilityService;
+import tn.esprit.medicare.user.service.UserService;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/users")
+@Tag(name = "Utilisateurs", description = "Patients et médecins (création : POST /api/auth/signup)")
+public class UserController {
+
+    private final UserService userService;
+    private final AvailabilityService availabilityService;
+
+    public UserController(UserService userService, AvailabilityService availabilityService) {
+        this.userService = userService;
+        this.availabilityService = availabilityService;
+    }
+
+    @GetMapping
+    @Operation(summary = "Lister les utilisateurs", description = "?role=DOCTOR ou ?role=PATIENT, et ?speciality=Cardiologie pour les médecins")
+    public List<UserResponse> getAll(@RequestParam(required = false) Role role,
+                                     @RequestParam(required = false) String speciality) {
+        return userService.getAll(role, speciality);
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Détails d'un utilisateur", description = "Utilisé par billing-service pour le tarif. 200, 404")
+    public UserResponse getById(@PathVariable Long id) {
+        return userService.getById(id);
+    }
+
+    @GetMapping("/{id}/exists")
+    @Operation(summary = "Vérifier l'existence d'un utilisateur",
+            description = "?role=PATIENT ou ?role=DOCTOR (optionnel). Réponse légère pour les autres microservices")
+    public boolean exists(@PathVariable Long id, @RequestParam(required = false) Role role) {
+        return userService.exists(id, role);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Modifier un profil", description = "200, 400, 404")
+    public UserResponse update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+        return userService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Supprimer un utilisateur (et ses créneaux s'il est médecin)", description = "204, 404")
+    public void delete(@PathVariable Long id) {
+        userService.delete(id);
+    }
+
+    // ---------- Créneaux d'un médecin ----------
+
+    @PostMapping("/{doctorId}/availabilities")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Ajouter un créneau à un médecin", description = "201, 400 (pas médecin, heures), 404, 409 chevauchement")
+    public AvailabilityResponse addSlot(@PathVariable Long doctorId, @Valid @RequestBody AvailabilityRequest request) {
+        return availabilityService.create(doctorId, request);
+    }
+
+    @GetMapping("/{doctorId}/availabilities")
+    @Operation(summary = "Créneaux d'un médecin", description = "?date=2026-12-28&onlyFree=true (optionnels)")
+    public List<AvailabilityResponse> getSlots(
+            @PathVariable Long doctorId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(defaultValue = "false") boolean onlyFree) {
+        return availabilityService.getByDoctor(doctorId, date, onlyFree);
+    }
+}

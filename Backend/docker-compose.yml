@@ -1,0 +1,259 @@
+# ==========================================================================
+#  MediCare - docker-compose : lance tout le backend en une commande
+#    docker compose up -d --build     (démarrer)
+#    docker compose down              (arrêter)
+#
+#  Chaque service (sauf les bases et Keycloak) est construit par son Dockerfile :
+#  Maven compile le projet DANS l'image (pas besoin de Maven sur le PC).
+#
+#  Ordre de démarrage (comme sur le schéma du prof) :
+#    (1) bases de données  ->  (2) Eureka  ->  (3) microservices  ->  (4) Gateway  ->  (5) Front
+#
+#  Les bases tournent DANS Docker : elles sont publiées sur 3307 / 5433 / 27018
+#  pour ne pas entrer en conflit avec XAMPP (3306), PostgreSQL (5432) et MongoDB
+#  (27017) installés sur le PC. Entre conteneurs, on utilise le nom du service
+#  (mysql, postgres, mongo, eureka-server) comme nom d'hôte.
+# ==========================================================================
+
+services:
+
+  # ---------------------------------------------------------------- BASES
+  mysql:
+    image: mysql:8.0
+    container_name: medicare-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  postgres:
+    image: postgres:16
+    container_name: medicare-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mongo:
+    image: mongo:7
+    container_name: medicare-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # ------------------------------------------------------------- KEYCLOAK
+  # Serveur d'identité : comptes, mots de passe, rôles PATIENT / DOCTOR, tokens JWT.
+  # Console d'administration : http://localhost:8180  (admin / admin)
+  # Le realm "medicare" est importé au démarrage depuis docker/keycloak/medicare-realm.json
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: medicare-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./docker/keycloak/medicare-realm.json:/opt/keycloak/data/import/medicare-realm.json:ro
+
+  # ------------------------------------------------------- INFRASTRUCTURE
+  eureka-server:
+    build: ./eureka-server
+    image: medicare/eureka-server
+    container_name: medicare-eureka
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    build: ./api-gateway
+    image: medicare/api-gateway
+    container_name: medicare-gateway
+    ports:
+      - "5000:5000"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    restart: on-failure
+
+  # ------------------------------------------------------ MICROSERVICES
+  user-service:
+    build: ./user-service
+    image: medicare/user-service
+    container_name: medicare-user
+    ports:
+      - "8081:8081"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      KEYCLOAK_URL: http://keycloak:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    restart: on-failure
+
+  appointment-service:
+    build: ./appointment-service
+    image: medicare/appointment-service
+    container_name: medicare-appointment
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  medical-record-service:
+    build: ./medical-record-service
+    image: medicare/medical-record-service
+    container_name: medicare-medical-record
+    ports:
+      - "8084:8084"
+    environment:
+      MONGO_URI: mongodb://mongo:27017/medicare_record_db
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mongo:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  prescription-service:
+    build: ./prescription-service
+    image: medicare/prescription-service
+    container_name: medicare-prescription
+    ports:
+      - "8085:8085"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  billing-service:
+    build: ./billing-service
+    image: medicare/billing-service
+    container_name: medicare-billing
+    ports:
+      - "8086:8086"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  notification-service:
+    build: ./notification-service
+    image: medicare/notification-service
+    container_name: medicare-notification
+    ports:
+      - "8087:8087"
+    environment:
+      MONGO_URI: mongodb://mongo:27017/medicare_notification_db
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mongo:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  form-service:
+    build: ./form-service
+    image: medicare/form-service
+    container_name: medicare-form
+    ports:
+      - "8088:8088"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  certificate-service:
+    build: ./certificate-service
+    image: medicare/certificate-service
+    container_name: medicare-certificate
+    ports:
+      - "8089:8089"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: on-failure
+
+  # ------------------------------------------------------------- FRONT (5)
+  frontend:
+    build: ../Frontend/medicare-front
+    image: medicare/frontend
+    container_name: medicare-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+    restart: on-failure
+
+# Volumes : les données des bases restent après "docker compose down"
+volumes:
+  mysql-data:
+  postgres-data:
+  mongo-data:

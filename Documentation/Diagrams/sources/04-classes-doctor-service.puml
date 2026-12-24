@@ -4,7 +4,6 @@ title doctor-service - Diagramme de classes
 package "doctor-service (MySQL)" {
 class Doctor <<Entity>> {
   - id : Long
-  - keycloakId : String
   - firstName : String
   - lastName : String
   - phone : String
