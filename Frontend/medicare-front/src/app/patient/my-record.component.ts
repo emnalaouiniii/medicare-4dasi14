@@ -4,11 +4,13 @@ import { AuthService } from '../core/auth.service';
 import { Consultation, MedicalRecord } from '../core/models';
 import { NamesService } from '../core/names.service';
 import { dateTime } from '../core/format';
+import { ImagingComponent } from '../shared/imaging.component';
 
 /** Patient : son dossier médical (MongoDB) et ses consultations. */
 @Component({
   selector: 'app-my-record',
   standalone: true,
+  imports: [ImagingComponent],
   template: `
   <header class="page-head"><div><h1>Mon dossier médical</h1><p class="muted">Rempli par vos médecins après chaque consultation.</p></div></header>
   @if (record(); as r) {
@@ -25,6 +27,11 @@ import { dateTime } from '../core/format';
         @for (x of r.allergies; track x) { <span class="tag warn">{{ x }}</span> } @empty { <span class="muted">Aucune</span> }
       </section>
     </div>
+    <section class="panel" style="margin: 20px 0">
+      <h2>Imagerie médicale</h2>
+      <p class="muted small" style="margin-bottom:12px">Scanners, IRM, radiographies et échographies ajoutés par vos médecins.</p>
+      <app-imaging [record]="r" [patientId]="r.patientId" />
+    </section>
     <h2>Consultations</h2>
     @for (c of consultations(); track c.id) {
       <article class="card block">

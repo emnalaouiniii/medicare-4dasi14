@@ -6,11 +6,13 @@ import { NamesService } from '../core/names.service';
 import { ToastService } from '../core/toast.service';
 import { STATUS_LABEL, day, dateTime } from '../core/format';
 import { printInvoice } from '../core/print';
+import { IconComponent } from '../shared/icon.component';
 
 /** Factures : le patient paie, le médecin voit son chiffre d'affaires ; les deux peuvent imprimer. */
 @Component({
   selector: 'app-invoices',
   standalone: true,
+  imports: [IconComponent],
   template: `
   <header class="page-head"><div><h1>Factures</h1><p class="muted">{{ doctor ? 'Factures de vos consultations.' : 'Payez vos consultations en ligne.' }}</p></div></header>
   <div class="stats">
@@ -30,7 +32,7 @@ import { printInvoice } from '../core/print';
           <td><span class="status s-{{ i.status }}">{{ label[i.status] }}</span>
             @if (i.payment) { <small class="muted"> {{ i.payment.method === 'CARD' ? 'carte' : 'espèces' }}, {{ dt(i.payment.paidAt) }}</small> }</td>
           <td class="right">
-            <button class="btn ghost small" (click)="print(i)" title="Imprimer ou enregistrer en PDF">🖨 Imprimer</button>
+            <button class="btn ghost small" (click)="print(i)" title="Imprimer ou enregistrer en PDF"><app-icon name="printer" [size]="16" />Imprimer</button>
             @if (!doctor && i.status === 'UNPAID') {
               <button class="btn primary small" (click)="pay(i, 'CARD')">Payer par carte</button>
               <button class="btn ghost small" (click)="pay(i, 'CASH')">Espèces</button>

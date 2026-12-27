@@ -22,12 +22,14 @@ public class MedicalRecordService {
     private final MedicalRecordRepository repository;
     private final ConsultationRepository consultationRepository;
     private final UserClient userClient;
+    private final ImagingService imagingService;
 
     public MedicalRecordService(MedicalRecordRepository repository, ConsultationRepository consultationRepository,
-                                UserClient userClient) {
+                                UserClient userClient, ImagingService imagingService) {
         this.repository = repository;
         this.consultationRepository = consultationRepository;
         this.userClient = userClient;
+        this.imagingService = imagingService;
     }
 
     // ---------- Dossier ----------
@@ -75,6 +77,7 @@ public class MedicalRecordService {
     public void delete(String id) {
         MedicalRecord m = findOrThrow(id);
         consultationRepository.deleteByRecordId(id);
+        imagingService.deleteAllOf(id);
         repository.delete(m);
     }
 

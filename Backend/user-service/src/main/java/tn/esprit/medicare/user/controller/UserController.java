@@ -1,5 +1,11 @@
 package tn.esprit.medicare.user.controller;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+import tn.esprit.medicare.user.dto.PhotoFile;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -54,6 +60,29 @@ public class UserController {
     @Operation(summary = "Modifier un profil", description = "200, 400, 404")
     public UserResponse update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
         return userService.update(id, request);
+    }
+
+    @PutMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Ajouter / changer la photo de profil",
+            description = "multipart/form-data, champ 'file' : JPEG, PNG ou WebP, 2 Mo max. 200, 400, 404")
+    public UserResponse setPhoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+        return userService.setPhoto(id, file);
+    }
+
+    @GetMapping("/{id}/photo")
+    @Operation(summary = "Photo de profil (image)", description = "Renvoie l'image. 200, 404 si pas de photo")
+    public ResponseEntity<byte[]> getPhoto(@PathVariable Long id) {
+        PhotoFile photo = userService.getPhoto(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(photo.contentType()))
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(30)).cachePublic())
+                .body(photo.bytes());
+    }
+
+    @DeleteMapping("/{id}/photo")
+    @Operation(summary = "Supprimer la photo de profil", description = "200, 404")
+    public UserResponse deletePhoto(@PathVariable Long id) {
+        return userService.deletePhoto(id);
     }
 
     @DeleteMapping("/{id}")

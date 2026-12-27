@@ -7,6 +7,8 @@ import { AuthService } from '../core/auth.service';
 import { Appointment, MedicalRecord, PatientQuestionnaire, PrescriptionItem, User } from '../core/models';
 import { ToastService, errorMessage } from '../core/toast.service';
 import { dateTime, day } from '../core/format';
+import { AvatarComponent } from '../shared/avatar.component';
+import { ImagingComponent } from '../shared/imaging.component';
 
 /**
  * Médecin : écran de consultation. En un clic, il appelle 5 microservices :
@@ -17,10 +19,10 @@ import { dateTime, day } from '../core/format';
 @Component({
   selector: 'app-consultation',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AvatarComponent, ImagingComponent],
   template: `
   <header class="page-head">
-    <div><a routerLink="/medecin" class="back">← Agenda</a><h1>Consultation</h1>
+    <div><a routerLink="/medecin/agenda" class="back">← Agenda</a><h1>Consultation</h1>
       @if (rdv(); as a) { <p class="muted">{{ dt(a.dateTime) }} · motif : {{ a.reason }}</p> }</div>
   </header>
 
@@ -28,7 +30,7 @@ import { dateTime, day } from '../core/format';
     <div class="split wide-right">
       <section class="panel">
         <div class="patient-head">
-          <div class="avatar lg">{{ p.firstName[0] }}{{ p.lastName[0] }}</div>
+          <app-avatar [user]="p" size="lg" />
           <div><h2>{{ p.firstName }} {{ p.lastName }}</h2>
             <p class="muted">{{ p.gender === 'FEMALE' ? 'Femme' : 'Homme' }} · né(e) le {{ d(p.birthDate || '') }} · {{ (p.bloodType || '').replace('_POS', '+').replace('_NEG', '−') }}</p></div>
         </div>
@@ -48,7 +50,9 @@ import { dateTime, day } from '../core/format';
           <p><b>Tension :</b> {{ r.bloodPressure || '–' }}</p>
           <p><b>Antécédents :</b> {{ r.antecedents.join(', ') || '–' }}</p>
           <p><b>Allergies :</b> {{ r.allergies.join(', ') || '–' }}</p>
-        } @else { <p class="muted">Pas encore de dossier : il sera créé à la fin de la consultation.</p> }
+        } @else { <p class="muted">Pas encore de dossier : il sera créé à la fin de la consultation (ou avec la première image).</p> }
+        <h3>Imagerie (scanner, IRM, radio…)</h3>
+        <app-imaging [record]="record()" [patientId]="p.id" [doctorId]="me.id" (recordCreated)="record.set($event)" />
       </section>
 
       <form class="panel" (ngSubmit)="finish()">

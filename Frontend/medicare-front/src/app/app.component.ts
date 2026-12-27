@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ToastService } from './core/toast.service';
+import { ThemeService } from './core/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -14,4 +15,6 @@ import { ToastService } from './core/toast.service';
 })
 export class AppComponent {
   toast = inject(ToastService);
+  /** instancié au démarrage : applique le thème clair / sombre */
+  private theme = inject(ThemeService);
 }

@@ -16,7 +16,7 @@ function Call($method, $path, $body = $null, $expected = 200, $headers = @{}) {
     try {
         $r = Invoke-WebRequest @params
         $status = [int]$r.StatusCode
-        if ($r.Content) { $content = [System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json }
+        if ($r.Content -and "$($r.Headers['Content-Type'])" -like '*json*') { $content = [System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json }
     } catch {
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode } else { $status = -1 }
     }
@@ -25,6 +25,20 @@ function Call($method, $path, $body = $null, $expected = 200, $headers = @{}) {
     $script:out.Add(("{0} {1,-6} {2,-55} -> {3} (attendu {4})" -f $flag, $method, $path, $status, $expected))
     return $content
 }
+
+# Envoi de fichiers (multipart) avec curl.exe, inclus dans Windows 10/11
+function Upload($method, $path, $fields, $expected) {
+    $cargs = @('-s', '-o', 'NUL', '-w', '%{http_code}', '-X', $method)
+    foreach ($f in $fields) { $cargs += @('-F', $f) }
+    $status = [int](& curl.exe @cargs "$G$path")
+    $flag = if ($status -eq $expected) { 'OK ' } else { 'KO ' }
+    if ($status -eq $expected) { $script:ok++ } else { $script:ko++ }
+    $script:out.Add(("{0} {1,-6} {2,-55} -> {3} (attendu {4})" -f $flag, $method, $path, $status, $expected))
+}
+$png = Join-Path $env:TEMP 'medicare-test.png'
+[IO.File]::WriteAllBytes($png, [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+$txt = Join-Path $env:TEMP 'medicare-test.txt'
+Set-Content -Path $txt -Value 'pas une image'
 
 $t = Get-Date -Format 'HHmmss'
 $out.Add("===== Test MediCare via la gateway - $(Get-Date) =====")
@@ -53,6 +67,10 @@ $tk = "$($login.token)"; if ($tk.Length -gt 25) { $tk = $tk.Substring(0,25) + ".
 $out.Add("     keycloakId = $($pat.user.keycloakId)  token JWT = $tk  refreshToken present = $([bool]$login.refreshToken)")
 Call GET '/api/users?role=DOCTOR' | Out-Null
 Call PUT "/api/users/$P" @{ firstName='Yasmine'; lastName='Gharbi'; phone='+21655333444'; birthDate='2001-03-15'; gender='FEMALE'; bloodType='B_POS' } 200 | Out-Null
+# photo de profil (user-service, MySQL)
+Upload PUT "/api/users/$P/photo" @("file=@$png;type=image/png") 200
+Upload PUT "/api/users/$P/photo" @("file=@$txt;type=text/plain") 400
+Call GET "/api/users/$P/photo" | Out-Null
 $slot = Call POST "/api/users/$D/availabilities" @{ date='2027-03-10'; startTime='09:00'; endTime='09:30' } 201
 Call GET "/api/users/$D/availabilities?onlyFree=true" | Out-Null
 
@@ -65,6 +83,15 @@ Call GET "/api/appointments/$($rdv.id)/history" | Out-Null
 $rec = Call POST '/api/medical-records' @{ patientId=$P; bloodPressure='12/8'; antecedents=@('Eczema'); allergies=@('Penicilline') } 201
 Call POST "/api/medical-records/$($rec.id)/consultations" @{ appointmentId=$rdv.id; doctorId=$D; date='2027-03-10T09:00:00'; diagnosis='Eczema leger'; notes='Creme 7 jours' } 201 | Out-Null
 Call GET "/api/medical-records/$($rec.id)/consultations" | Out-Null
+
+# --- 3b. imagerie (scanner, IRM...) : fichier dans MongoDB GridFS
+Upload POST "/api/medical-records/$($rec.id)/images" @("file=@$png;type=image/png", 'type=IRM', 'title=IRM du genou', "doctorId=$D", 'takenAt=2027-03-10') 201
+Upload POST "/api/medical-records/$($rec.id)/images" @("file=@$txt;type=text/plain", 'type=IRM', 'title=Mauvais format', "doctorId=$D") 400
+$imgs = Call GET "/api/medical-records/$($rec.id)/images"
+if ($imgs) {
+    Call GET "/api/medical-records/$($rec.id)/images/$($imgs[0].id)/file" | Out-Null
+    Call DELETE "/api/medical-records/$($rec.id)/images/$($imgs[0].id)" $null 204 | Out-Null
+}
 
 # --- 4. prescription-service
 $pr = Call POST '/api/prescriptions' @{ patientId=$P; doctorId=$D; appointmentId=$rdv.id; notes='Eczema'; items=@(@{ medicationName='Creme cortisone'; dosage='2 fois par jour'; duration='7 jours' }) } 201

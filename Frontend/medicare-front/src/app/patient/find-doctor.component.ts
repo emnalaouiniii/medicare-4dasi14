@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { concatMap, of, catchError } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { AvatarComponent } from '../shared/avatar.component';
 import { Slot, User } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { day, time } from '../core/format';
@@ -12,7 +13,7 @@ import { day, time } from '../core/format';
 @Component({
   selector: 'app-find-doctor',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AvatarComponent],
   template: `
   <header class="page-head">
     <div><h1>Prendre rendez-vous</h1><p class="muted">Choisissez un médecin puis un créneau libre.</p></div>
@@ -32,7 +33,7 @@ import { day, time } from '../core/format';
     <section class="list">
       @for (d of filtered(); track d.id) {
         <button class="card doctor" [class.selected]="selected()?.id === d.id" (click)="select(d)">
-          <div class="avatar lg">{{ d.firstName[0] }}{{ d.lastName[0] }}</div>
+          <app-avatar [user]="d" size="lg" />
           <div class="grow">
             <strong>Dr {{ d.firstName }} {{ d.lastName }}</strong>
             <span class="muted">{{ d.speciality }}</span>

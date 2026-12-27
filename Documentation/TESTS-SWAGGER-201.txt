@@ -203,3 +203,24 @@ GET  /api/certificates              patientId = P                  -> 200
 
 Factures d'un médecin (billing-service) :
 GET  /api/invoices/doctor/{doctorId}    doctorId = D               -> 200
+
+
+--------------------------------------------------------------------------
+9) FICHIERS : photo de profil et imagerie (scanner, IRM)
+--------------------------------------------------------------------------
+Dans Swagger, ces endpoints affichent un bouton « Choisir un fichier ».
+
+user-service :
+PUT  /api/users/{id}/photo        id = P, file = une image JPEG/PNG   -> 200
+     (un fichier .txt -> 400)
+GET  /api/users/{id}/photo        id = P                              -> 200 (l'image)
+
+medical-record-service (id = M, l'id du dossier) :
+POST /api/medical-records/{id}/images                               -> 201
+     file = une image ou un PDF, type = IRM, title = IRM du genou,
+     doctorId = D, takenAt = 2027-03-10 (optionnel)
+     -> notez "id" de l'image = I
+GET  /api/medical-records/{id}/images                               -> 200
+GET  /api/medical-records/{id}/images/{imageId}/file   imageId = I   -> 200 (l'image)
+DELETE /api/medical-records/{id}/images/{imageId}                   -> 204
+

@@ -8,6 +8,7 @@ import { NamesService } from '../core/names.service';
 import { ToastService } from '../core/toast.service';
 import { CERT_TYPE_LABEL, STATUS_LABEL, dateTime, day, today } from '../core/format';
 import { printCertificate } from '../core/print';
+import { IconComponent } from '../shared/icon.component';
 
 /** Texte proposé au médecin selon le type de certificat (modifiable). */
 const TEMPLATES: Record<CertificateType, string> = {
@@ -27,7 +28,7 @@ interface IssueDraft { content: string; restDays: number | null; startDate: stri
 @Component({
   selector: 'app-certificates',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, IconComponent],
   template: `
   <header class="page-head"><div>
     <h1>Certificats</h1>
@@ -78,7 +79,7 @@ interface IssueDraft { content: string; restDays: number | null; startDate: stri
               @if (r.status === 'REJECTED' && r.doctorComment) { <br><small class="muted">Réponse : {{ r.doctorComment }}</small> }</td>
             <td><span class="status s-{{ r.status }}">{{ label[r.status] }}</span></td>
             <td class="right">
-              @if (certOf(r.id); as c) { <button class="btn primary small" (click)="print(c)">🖨 Imprimer</button> }
+              @if (certOf(r.id); as c) { <button class="btn primary small" (click)="print(c)"><app-icon name="printer" [size]="16" />Imprimer</button> }
               @if (r.status === 'PENDING') { <button class="btn ghost small" (click)="cancel(r)">Annuler</button> }
             </td>
           </tr>
@@ -139,7 +140,7 @@ interface IssueDraft { content: string; restDays: number | null; startDate: stri
               <td><span class="status s-{{ r.status }}">{{ label[r.status] }}</span>
                 @if (r.status === 'REJECTED') { <br><small class="muted">{{ r.doctorComment }}</small> }</td>
               <td>{{ certOf(r.id)?.number || '–' }}</td>
-              <td class="right">@if (certOf(r.id); as c) { <button class="btn ghost small" (click)="print(c)">🖨 Imprimer</button> }</td>
+              <td class="right">@if (certOf(r.id); as c) { <button class="btn ghost small" (click)="print(c)"><app-icon name="printer" [size]="16" />Imprimer</button> }</td>
             </tr>
           } @empty { <tr><td colspan="6" class="empty small">Aucune demande traitée.</td></tr> }
         </tbody>

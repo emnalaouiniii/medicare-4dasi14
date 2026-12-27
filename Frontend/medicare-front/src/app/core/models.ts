@@ -15,6 +15,8 @@ export interface User {
   bloodType?: string;
   speciality?: string;
   consultationFee?: number;
+  /** URL de la photo de profil (user-service), absente si pas de photo */
+  photoUrl?: string | null;
 }
 
 export interface AuthResponse {
@@ -60,6 +62,24 @@ export interface MedicalRecord {
   bloodPressure?: string;
   antecedents: string[];
   allergies: string[];
+  images?: MedicalImage[];
+}
+
+export type ImageType = 'SCANNER' | 'IRM' | 'RADIOGRAPHIE' | 'ECHOGRAPHIE' | 'AUTRE';
+
+/** Résultat d'imagerie (fichier dans MongoDB GridFS). */
+export interface MedicalImage {
+  id: string;
+  fileId: string;
+  type: ImageType;
+  title: string;
+  description?: string;
+  fileName?: string;
+  contentType: string;
+  size: number;
+  doctorId: number;
+  takenAt?: string;
+  uploadedAt: string;
 }
 
 export interface Consultation {

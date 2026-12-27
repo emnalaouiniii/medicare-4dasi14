@@ -25,6 +25,9 @@ public class MedicalRecord {
 
     private List<String> allergies = new ArrayList<>();
 
+    /** Résultats d'imagerie (scanner, IRM...) : sous-documents embarqués, fichiers dans GridFS. */
+    private List<MedicalImage> images = new ArrayList<>();
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -46,6 +49,9 @@ public class MedicalRecord {
 
     public List<String> getAllergies() { return allergies; }
     public void setAllergies(List<String> allergies) { this.allergies = allergies; }
+
+    public List<MedicalImage> getImages() { return images == null ? (images = new ArrayList<>()) : images; }
+    public void setImages(List<MedicalImage> images) { this.images = images; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

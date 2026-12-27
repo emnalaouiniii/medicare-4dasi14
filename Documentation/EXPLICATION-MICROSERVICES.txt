@@ -80,6 +80,7 @@ api-gateway (5000) : point d'entrée unique (Spring Cloud Gateway).
 Entité 1 – User : id, keycloakId (lien vers le compte Keycloak), firstName,
   lastName, email (unique), phone, role (PATIENT/DOCTOR),
   (le mot de passe n'est PAS dans MySQL : il est dans Keycloak),
+  photo (MEDIUMBLOB, photo de profil), photoContentType, photoUpdatedAt,
   champs patient : birthDate, gender, bloodType,
   champs médecin : speciality, consultationFee ; createdAt, updatedAt.
 Entité 2 – Availability : id, doctor (ManyToOne User), date, startTime,
@@ -95,6 +96,8 @@ Endpoints :
   GET    /api/users/{id}/exists?role=PATIENT   true/false (pour les autres services)
   PUT    /api/users/{id}                       modifier le profil
   DELETE /api/users/{id}                       supprimer (créneaux + compte Keycloak)
+  PUT    /api/users/{id}/photo                 photo de profil (multipart, champ file, 2 Mo max)
+  GET    /api/users/{id}/photo                 afficher la photo (image) ; DELETE pour la supprimer
   POST   /api/users/{doctorId}/availabilities  créer un créneau
   GET    /api/users/{doctorId}/availabilities  créneaux (?date=&onlyFree=true)
   GET    /api/availabilities/{slotId}          détail d'un créneau
@@ -131,6 +134,25 @@ Endpoints : POST/GET /api/medical-records, GET /{id}, GET /patient/{id},
   POST/GET /{id}/consultations, PUT/DELETE /consultations/{consultationId}.
 
 --------------------------------------------------------------------------
+IMAGERIE MÉDICALE (scanner, IRM, radio, échographie) – NOUVEAU
+  Le médecin ajoute des résultats d'imagerie dans le dossier du patient.
+  - Le fichier (JPEG, PNG, WebP ou PDF, 10 Mo max) est stocké dans MongoDB
+    GridFS : MongoDB découpe le fichier en morceaux de 255 Ko (collections
+    fs.files et fs.chunks). Un document MongoDB normal est limité à 16 Mo.
+  - Les informations de l'image (type SCANNER/IRM/RADIOGRAPHIE/ECHOGRAPHIE/AUTRE,
+    titre, compte rendu, date, médecin, fileId GridFS) sont un sous-document
+    embarqué dans MedicalRecord.images : ce n'est pas une 3e collection, le
+    service garde bien 2 documents (MedicalRecord et Consultation).
+  POST   /api/medical-records/{id}/images              multipart : file, type, title, doctorId (+ description, takenAt)
+  GET    /api/medical-records/{id}/images              liste
+  GET    /api/medical-records/{id}/images/{imageId}/file   l'image ou le PDF
+  DELETE /api/medical-records/{id}/images/{imageId}    supprime aussi le fichier GridFS
+  Règles : format non accepté -> 400, médecin vérifié par Feign -> 404,
+  fichier trop gros -> 413. Les fichiers DICOM (.dcm) des appareils doivent
+  être exportés en image ou en PDF (le navigateur ne lit pas le DICOM).
+  Front : le médecin ajoute l'imagerie depuis l'écran de consultation
+  (glisser-déposer) ; le patient la voit dans « Mon dossier » et l'agrandit.
+
 3.4 PRESCRIPTION-SERVICE (8085, PostgreSQL)
 --------------------------------------------------------------------------
 Entité 1 – Prescription : patientId, doctorId, appointmentId, notes,
@@ -460,6 +482,17 @@ R. Chaque microservice doit avoir 2 entités : certificate-service a la
    demande (CertificateRequest, créée par le patient) et le certificat
    (Certificate, rédigé par le médecin). Une demande donne au plus un
    certificat (OneToOne). Le service a sa propre base (database per service).
+
+Q. Où sont stockées les images (scanner, IRM) et les photos de profil ?
+R. Imagerie : MongoDB GridFS dans medical-record-service (gros fichiers
+   découpés en morceaux), les informations sont embarquées dans le dossier.
+   Photo de profil : colonne MEDIUMBLOB de la table users (user-service).
+   Le front réduit la photo à 400×400 px avant l'envoi (~40 Ko).
+
+Q. Comment un fichier traverse les microservices ?
+R. Le front envoie un formulaire multipart/form-data à nginx (limite 12 Mo),
+   qui le passe à la gateway (5000), qui le route vers le service par Eureka.
+   Spring reçoit un MultipartFile (limites spring.servlet.multipart.*).
 
 Q. Comment marche l'impression ?
 R. Côté front : on construit un document HTML A4 avec les données des

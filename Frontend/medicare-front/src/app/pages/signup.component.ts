@@ -5,24 +5,39 @@ import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Role } from '../core/models';
 import { errorMessage } from '../core/toast.service';
+import { ThemeService } from '../core/theme.service';
+import { IconComponent } from '../shared/icon.component';
+import { LogoComponent, PulseComponent } from '../shared/logo.component';
 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconComponent, LogoComponent, PulseComponent],
   template: `
   <div class="auth">
     <section class="auth-brand">
-      <div class="logo big"><span>✚</span> MediCare</div>
-      <h1>Créez votre compte</h1>
-      <p>Patient : réservez et suivez vos consultations. Médecin : gérez votre agenda, vos questionnaires et vos ordonnances.</p>
+      <app-logo [big]="true" />
+      <div>
+        <h1>Créez votre compte.</h1>
+        <app-pulse class="brand-pulse" />
+        <p>Patient : réservez et suivez vos consultations. Médecin : gérez votre agenda, vos patients, vos ordonnances et vos certificats.</p>
+      </div>
+      <ul class="brand-points">
+        <li><app-icon name="user" />Un seul compte, sécurisé par Keycloak</li>
+        <li><app-icon name="stethoscope" />Espace patient ou espace médecin</li>
+      </ul>
     </section>
-    <section class="auth-form">
+    <section class="auth-form" style="position:relative">
+      <div class="auth-tools">
+        <button class="btn ghost small" type="button" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'">
+          <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="18" />
+        </button>
+      </div>
       <form (ngSubmit)="submit()" #f="ngForm">
         <h2>Inscription</h2>
         <div class="segmented">
-          <button type="button" [class.on]="role === 'PATIENT'" (click)="role = 'PATIENT'">Je suis patient</button>
-          <button type="button" [class.on]="role === 'DOCTOR'" (click)="role = 'DOCTOR'">Je suis médecin</button>
+          <button type="button" [class.on]="role === 'PATIENT'" (click)="role = 'PATIENT'"><app-icon name="user" [size]="18" />Je suis patient</button>
+          <button type="button" [class.on]="role === 'DOCTOR'" (click)="role = 'DOCTOR'"><app-icon name="stethoscope" [size]="18" />Je suis médecin</button>
         </div>
         <div class="grid2">
           <label>Prénom <input name="firstName" [(ngModel)]="m.firstName" required></label>
@@ -62,6 +77,7 @@ export class SignupComponent {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private router = inject(Router);
+  theme = inject(ThemeService);
   role: Role = 'PATIENT';
   bloodTypes = ['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG'];
   m = { firstName: '', lastName: '', email: '', password: '', phone: '', birthDate: '', gender: 'FEMALE', bloodType: 'O_POS', speciality: '', consultationFee: 60 };

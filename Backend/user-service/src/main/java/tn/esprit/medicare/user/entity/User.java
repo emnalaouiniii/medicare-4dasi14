@@ -36,6 +36,18 @@ public class User {
     @Column(unique = true, length = 64)
     private String keycloakId;
 
+    /** Photo de profil (JPEG / PNG / WebP, 2 Mo max), stockée dans MySQL. */
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(columnDefinition = "MEDIUMBLOB")
+    private byte[] photo;
+
+    @Column(length = 40)
+    private String photoContentType;
+
+    /** Date de la dernière photo : sert à l'URL (cache du navigateur). */
+    private LocalDateTime photoUpdatedAt;
+
     @Column(length = 20)
     private String phone;
 
@@ -91,6 +103,15 @@ public class User {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public byte[] getPhoto() { return photo; }
+    public void setPhoto(byte[] photo) { this.photo = photo; }
+
+    public String getPhotoContentType() { return photoContentType; }
+    public void setPhotoContentType(String photoContentType) { this.photoContentType = photoContentType; }
+
+    public LocalDateTime getPhotoUpdatedAt() { return photoUpdatedAt; }
+    public void setPhotoUpdatedAt(LocalDateTime photoUpdatedAt) { this.photoUpdatedAt = photoUpdatedAt; }
 
     public String getKeycloakId() { return keycloakId; }
     public void setKeycloakId(String keycloakId) { this.keycloakId = keycloakId; }

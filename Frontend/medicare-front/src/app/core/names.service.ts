@@ -21,6 +21,9 @@ export class NamesService {
 
   user(id: number): User | undefined { return this.cache()[id]; }
 
+  /** Met à jour un utilisateur dans le cache (ex. nouvelle photo). */
+  put(u: User): void { this.cache.update(c => ({ ...c, [u.id]: u })); }
+
   name(id: number): string {
     const u = this.cache()[id];
     if (!u) return '…';

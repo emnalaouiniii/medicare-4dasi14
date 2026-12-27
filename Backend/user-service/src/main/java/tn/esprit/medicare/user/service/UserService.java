@@ -1,7 +1,9 @@
 package tn.esprit.medicare.user.service;
 
+import tn.esprit.medicare.user.exception.BadRequestException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.medicare.user.dto.PhotoFile;
 import tn.esprit.medicare.user.dto.UserResponse;
 import tn.esprit.medicare.user.dto.UserUpdateRequest;
 import tn.esprit.medicare.user.entity.User;
@@ -74,6 +76,50 @@ public class UserService {
     }
 
     /** Supprime l'utilisateur (base + compte Keycloak) et, si c'est un médecin, ses créneaux. */
+    // ---------------------------------------------------------------- photo de profil
+
+    private static final java.util.Set<String> PHOTO_TYPES = java.util.Set.of("image/jpeg", "image/png", "image/webp");
+    private static final long PHOTO_MAX = 2L * 1024 * 1024;
+
+    /** Ajoute ou remplace la photo de profil (JPEG, PNG ou WebP, 2 Mo max). */
+    public UserResponse setPhoto(Long id, org.springframework.web.multipart.MultipartFile file) {
+        User u = findOrThrow(id);
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Le fichier est vide");
+        }
+        if (!PHOTO_TYPES.contains(file.getContentType())) {
+            throw new BadRequestException("Format accepté : JPEG, PNG ou WebP");
+        }
+        if (file.getSize() > PHOTO_MAX) {
+            throw new BadRequestException("La photo doit faire 2 Mo maximum");
+        }
+        try {
+            u.setPhoto(file.getBytes());
+        } catch (java.io.IOException e) {
+            throw new BadRequestException("Impossible de lire le fichier");
+        }
+        u.setPhotoContentType(file.getContentType());
+        u.setPhotoUpdatedAt(java.time.LocalDateTime.now());
+        return mapper.toResponse(repository.save(u));
+    }
+
+    @Transactional(readOnly = true)
+    public PhotoFile getPhoto(Long id) {
+        User u = findOrThrow(id);
+        if (u.getPhoto() == null) {
+            throw new ResourceNotFoundException("Cet utilisateur n'a pas de photo");
+        }
+        return new PhotoFile(u.getPhoto(), u.getPhotoContentType());
+    }
+
+    public UserResponse deletePhoto(Long id) {
+        User u = findOrThrow(id);
+        u.setPhoto(null);
+        u.setPhotoContentType(null);
+        u.setPhotoUpdatedAt(null);
+        return mapper.toResponse(repository.save(u));
+    }
+
     public void delete(Long id) {
         User u = findOrThrow(id);
         availabilityRepository.deleteByDoctorId(id);

@@ -25,6 +25,8 @@ public record UserResponse(
         String speciality,
         BigDecimal consultationFee,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        /** URL de la photo de profil (null si pas de photo). */
+        String photoUrl
 ) {
 }

@@ -12,7 +12,14 @@ public class UserMapper {
     public UserResponse toResponse(User u) {
         return new UserResponse(u.getId(), u.getKeycloakId(), u.getFirstName(), u.getLastName(), u.getEmail(), u.getPhone(),
                 u.getRole(), u.getBirthDate(), u.getGender(), u.getBloodType(),
-                u.getSpeciality(), u.getConsultationFee(), u.getCreatedAt(), u.getUpdatedAt());
+                u.getSpeciality(), u.getConsultationFee(), u.getCreatedAt(), u.getUpdatedAt(), photoUrl(u));
+    }
+
+    /** /api/users/{id}/photo?v=... : le paramètre v change à chaque nouvelle photo (pas de vieux cache). */
+    private String photoUrl(User u) {
+        if (u.getPhotoUpdatedAt() == null) return null;
+        return "/api/users/" + u.getId() + "/photo?v="
+                + u.getPhotoUpdatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
     public AvailabilityResponse toResponse(Availability a) {

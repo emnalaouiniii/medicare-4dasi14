@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  Appointment, AppointmentHistory, AppNotification, AuthResponse, Certificate, CertificateRequest, CertificateType,
+  Appointment, AppointmentHistory, ImageType, MedicalImage, AppNotification, AuthResponse, Certificate, CertificateRequest, CertificateType,
   Consultation, DoctorQuestionnaire,
   Invoice, MedicalRecord, PatientQuestionnaire, Prescription, Role, Slot, User
 } from './models';
@@ -30,6 +30,12 @@ export class ApiService {
     return this.http.get<User[]>('/api/users', { params });
   }
   user(id: number): Observable<User> { return this.http.get<User>(`/api/users/${id}`); }
+  /** Photo de profil : multipart/form-data, champ "file". */
+  setPhoto(id: number, file: Blob, name = 'photo.jpg'): Observable<User> {
+    const fd = new FormData(); fd.append('file', file, name);
+    return this.http.put<User>(`/api/users/${id}/photo`, fd);
+  }
+  deletePhoto(id: number): Observable<User> { return this.http.delete<User>(`/api/users/${id}/photo`); }
   updateUser(id: number, body: Partial<User>): Observable<User> { return this.http.put<User>(`/api/users/${id}`, body); }
   slots(doctorId: number, onlyFree = false): Observable<Slot[]> {
     return this.http.get<Slot[]>(`/api/users/${doctorId}/availabilities`, { params: { onlyFree } });
@@ -58,6 +64,18 @@ export class ApiService {
   updateRecord(id: string, body: { bloodPressure?: string; antecedents: string[]; allergies: string[] }): Observable<MedicalRecord> {
     return this.http.put<MedicalRecord>(`/api/medical-records/${id}`, body);
   }
+  // imagerie (scanner, IRM...) : fichiers dans GridFS
+  images(recordId: string): Observable<MedicalImage[]> { return this.http.get<MedicalImage[]>(`/api/medical-records/${recordId}/images`); }
+  uploadImage(recordId: string, b: { file: File; type: ImageType; title: string; doctorId: number; description?: string; takenAt?: string }): Observable<MedicalImage> {
+    const fd = new FormData();
+    fd.append('file', b.file, b.file.name);
+    fd.append('type', b.type); fd.append('title', b.title); fd.append('doctorId', String(b.doctorId));
+    if (b.description) fd.append('description', b.description);
+    if (b.takenAt) fd.append('takenAt', b.takenAt);
+    return this.http.post<MedicalImage>(`/api/medical-records/${recordId}/images`, fd);
+  }
+  deleteImage(recordId: string, imageId: string): Observable<void> { return this.http.delete<void>(`/api/medical-records/${recordId}/images/${imageId}`); }
+  imageUrl(recordId: string, imageId: string): string { return `/api/medical-records/${recordId}/images/${imageId}/file`; }
   consultations(recordId: string): Observable<Consultation[]> { return this.http.get<Consultation[]>(`/api/medical-records/${recordId}/consultations`); }
   addConsultation(recordId: string, body: Partial<Consultation>): Observable<Consultation> {
     return this.http.post<Consultation>(`/api/medical-records/${recordId}/consultations`, body);

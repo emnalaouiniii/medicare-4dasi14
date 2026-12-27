@@ -10,6 +10,9 @@ import { PrescriptionsComponent } from './patient/my-prescriptions.component';
 import { InvoicesComponent } from './patient/my-invoices.component';
 import { MyNotificationsComponent } from './patient/my-notifications.component';
 import { CertificatesComponent } from './patient/certificates.component';
+import { PatientDashboardComponent } from './patient/patient-dashboard.component';
+import { DoctorDashboardComponent } from './doctor/doctor-dashboard.component';
+import { ProfileComponent } from './pages/profile.component';
 import { AgendaComponent } from './doctor/agenda.component';
 import { ConsultationComponent } from './doctor/consultation.component';
 import { QuestionnairesComponent } from './doctor/questionnaires.component';
@@ -20,24 +23,28 @@ export const routes: Routes = [
   {
     path: 'patient', component: ShellComponent, canActivate: [roleGuard('PATIENT')],
     children: [
-      { path: '', component: FindDoctorComponent, title: 'Prendre RDV · MediCare' },
+      { path: '', component: PatientDashboardComponent, title: 'Accueil · MediCare' },
+      { path: 'prendre-rdv', component: FindDoctorComponent, title: 'Prendre RDV · MediCare' },
       { path: 'rendez-vous', component: MyAppointmentsComponent, title: 'Mes rendez-vous · MediCare' },
       { path: 'dossier', component: MyRecordComponent, title: 'Mon dossier · MediCare' },
       { path: 'ordonnances', component: PrescriptionsComponent, title: 'Ordonnances · MediCare' },
       { path: 'factures', component: InvoicesComponent, title: 'Factures · MediCare' },
       { path: 'certificats', component: CertificatesComponent, title: 'Certificats · MediCare' },
-      { path: 'notifications', component: MyNotificationsComponent, title: 'Notifications · MediCare' }
+      { path: 'notifications', component: MyNotificationsComponent, title: 'Notifications · MediCare' },
+      { path: 'profil', component: ProfileComponent, title: 'Mon profil · MediCare' }
     ]
   },
   {
     path: 'medecin', component: ShellComponent, canActivate: [roleGuard('DOCTOR')],
     children: [
-      { path: '', component: AgendaComponent, title: 'Agenda · MediCare' },
+      { path: '', component: DoctorDashboardComponent, title: 'Accueil · MediCare' },
+      { path: 'agenda', component: AgendaComponent, title: 'Agenda · MediCare' },
       { path: 'consultation/:id', component: ConsultationComponent, title: 'Consultation · MediCare' },
       { path: 'questionnaires', component: QuestionnairesComponent, title: 'Questionnaires · MediCare' },
       { path: 'ordonnances', component: PrescriptionsComponent, title: 'Ordonnances · MediCare' },
       { path: 'factures', component: InvoicesComponent, title: 'Factures · MediCare' },
-      { path: 'certificats', component: CertificatesComponent, title: 'Certificats · MediCare' }
+      { path: 'certificats', component: CertificatesComponent, title: 'Certificats · MediCare' },
+      { path: 'profil', component: ProfileComponent, title: 'Mon profil · MediCare' }
     ]
   },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
