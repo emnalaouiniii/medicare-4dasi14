@@ -12,11 +12,7 @@ import tn.esprit.medicare.notification.repository.NotificationRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Service commun. Pour l'instant les notifications sont créées par l'API REST ;
- * prochaine étape : des listeners Kafka (appointment.*, prescription.created, payment.completed)
- * appelleront send() et un EmailSender enverra le mail.
- */
+/** API REST des notifications. BookingListener traite les confirmations RabbitMQ. */
 @Service
 public class NotificationService {
 

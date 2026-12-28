@@ -1,0 +1,26 @@
+# Confirmation asynchrone d'un rendez-vous
+
+Dans Docker, Appointment enregistre le rendez-vous et un événement dans la table
+`appointment_outbox` au sein de la même transaction. Le patient reçoit la réponse
+sans attendre Notification. Le champ `notificationQueued` évite un deuxième envoi par le front.
+En mode Windows sans messagerie, le front conserve son appel REST.
+
+Dans appointment-service, `messaging/BookingPublisher.java` utilise @Scheduled et
+RabbitTemplate.send. Il garde la ligne en cas d'échec et la retire après confirmation
+du routage. L'exchange direct `medicare.events` utilise la clé `appointment.confirmed.v1`.
+Dans notification-service, `messaging/BookingListener.java` utilise @RabbitListener.
+Les deux instances se partagent la même file. Un seul consommateur traite chaque livraison.
+En cas de nouvelle livraison, l'identifiant stable évite une deuxième notification MongoDB.
+Les messages rejetés après les tentatives vont dans la file suffixée par `.failed`.
+
+## Démonstration avec des données fictives
+
+1. Lancer `Lancer-Docker.cmd` depuis la racine du dépôt. Attendre la vérification des deux consommateurs.
+2. Ouvrir http://localhost:15672 avec demo et le mot de passe du fichier indiqué par le lanceur en fin de démarrage.
+   Dans Queues and Streams, ouvrir `notifications.appointment.confirmed.v1`. Vérifier Consumers = 2.
+3. Dans Docker Desktop, arrêter uniquement notification-service et notification-2. Attendre Consumers = 0.
+4. Sur http://localhost:4200 réserver un créneau libre comme patient. Après actualisation, Ready doit augmenter de 1.
+5. Redémarrer les deux conteneurs arrêtés. Vérifier Consumers = 2, Ready = 0, Unacked = 0 et une seule nouvelle notification dans l'interface patient. Vérifier aussi que la file .failed reste vide.
+6. Contrôler les deux instances UP de chaque service sur http://localhost:8761.
+
+Ce scénario concerne la création de rendez-vous. Les autres flux existants restent inchangés.

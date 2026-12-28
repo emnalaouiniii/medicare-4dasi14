@@ -124,8 +124,8 @@ export class FindDoctorComponent implements OnInit {
     const me = this.auth.user()!;
     this.saving.set(true);
     this.api.book({ patientId: me.id, doctorId: d.id, availabilityId: s.id, reason: this.reason || 'Consultation' }).pipe(
-      // Notification de confirmation (notification-service)
-      concatMap(rdv => this.api.notify({
+      // En mode RabbitMQ, le serveur a deja programme la notification.
+      concatMap(rdv => rdv.notificationQueued ? of(rdv) : this.api.notify({
         recipientId: String(me.id), recipientEmail: me.email, type: 'APPOINTMENT_CONFIRMED', channel: 'IN_APP',
         subject: 'Rendez-vous confirmé',
         message: `Votre rendez-vous avec Dr ${d.lastName} le ${day(s.date)} à ${time(s.startTime)} est confirmé.`

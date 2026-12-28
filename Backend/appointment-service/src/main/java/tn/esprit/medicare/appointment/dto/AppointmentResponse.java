@@ -13,6 +13,7 @@ public record AppointmentResponse(
         String reason,
         AppointmentStatus status,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        boolean notificationQueued
 ) {
 }

@@ -6,6 +6,27 @@ MediCare est une plateforme web basée sur une architecture microservices qui di
 
 ---
 
+## Démarrage AWD pour le groupe (Windows)
+
+Installer Git et Docker Desktop en mode conteneurs Linux avec Docker Compose v2.24.4 ou supérieur. Démarrer Docker Desktop. Sur un poste neuf, cloner le dépôt puis ouvrir le dossier obtenu. Sur un poste qui possède déjà le projet, sauvegarder les modifications locales puis exécuter sur main :
+
+```bat
+git pull --ff-only origin main
+Lancer-Docker.cmd
+```
+
+On peut aussi double-cliquer sur **Lancer-Docker.cmd** à la racine. Le chemin du dépôt est libre. Fermer la version Windows de MediCare si elle occupe les mêmes ports. Le premier lancement télécharge les images et dépendances. Aucun lancement séparé de XAMPP, Java ou Node n’est nécessaire.
+
+Le lanceur combine Backend/docker-compose.yml et Backend/compose.awd.yml. Attendre les contrôles des 24 conteneurs, des deux consommateurs RabbitMQ et des 17 instances UP dans Eureka. Les anciens scripts Docker de la version simple ne lancent pas cette configuration.
+
+- [Application](http://localhost:4200/) · [Eureka](http://localhost:8761/) · [Swagger des 8 services](http://localhost:5000/swagger-ui.html)
+- [Keycloak](http://localhost:8180/) · [RabbitMQ](http://localhost:15672/) · [Démo de réservation](Documentation/RabbitMQ.md)
+- Ports des services : 8081 et 8083 à 8089, puis 8091 et 8093 à 8099 pour les secondes instances.
+- RabbitMQ utilise le compte demo. Le mot de passe est généré au premier démarrage dans `%LOCALAPPDATA%\MediCare-AWD\rabbit-local.txt`. Le lanceur réutilise le fichier historique de `C:\MediCare-local` si présent. Garder ce fichier privé et le conserver avec le volume local.
+- Depuis CMD, utiliser `Lancer-Docker.cmd check` pour valider la configuration, `Lancer-Docker.cmd verify` pour vérifier le démarrage et `Lancer-Docker.cmd stop` pour arrêter sans supprimer les volumes.
+
+Chaque PC dispose de ses propres bases. Git ne transfère ni les comptes créés localement ni les données des patients.
+
 ## Problématique
 
 Dans beaucoup de cliniques, la prise de rendez-vous se fait par téléphone, les dossiers médicaux sont dispersés (papier, fichiers locaux) et la facturation est manuelle. Cela entraîne des pertes de temps, des erreurs et un manque de suivi pour le patient.
@@ -32,8 +53,8 @@ Frontend (Angular)
  ┌─────┴──────────────────────────────────────────────┐
  │ Patient │ Doctor │ Appointment │ MedicalRecord │ Prescription │ Billing │
  └─────┬──────────────────────────────────────────────┘
-       │ événements
-     Kafka ──► Notification (microservice commun)
+       │ confirmation de rendez-vous (Appointment)
+     RabbitMQ ──► Notification (microservice commun)
 ```
 
 Le diagramme complet se trouve dans [`Documentation/Diagrams`](Documentation/Diagrams).
@@ -66,19 +87,29 @@ Le diagramme complet se trouve dans [`Documentation/Diagrams`](Documentation/Dia
 - `appointment-service` → `patient-service` : vérifier l'existence du patient
 - `prescription-service` → `patient-service` : vérifier le patient
 
-**Asynchrones (Kafka)**
-| Événement | Producteur | Consommateurs |
-|---|---|---|
-| `AppointmentBooked` | appointment-service | notification-service, billing-service |
-| `AppointmentCancelled` | appointment-service | notification-service, doctor-service |
-| `PrescriptionCreated` | prescription-service | medical-record-service, notification-service |
-| `PaymentCompleted` | billing-service | notification-service |
+**Communication asynchrone avec RabbitMQ**
+
+En mode Docker, le flux de confirmation suit ce parcours.
+
+| Producteur | Exchange | Clé de routage | File | Consommateur |
+|---|---|---|---|---|
+| appointment-service | medicare.events | appointment.confirmed.v1 | notifications.appointment.confirmed.v1 | notification-service |
+
+Appointment enregistre un événement avec le rendez-vous dans la même transaction.
+BookingPublisher le publie en arrière-plan avec RabbitTemplate. BookingListener
+utilise `@RabbitListener` pour créer une notification dans MongoDB. Les deux
+instances de Notification en mode AWD se partagent la même file.
+
+Ce flux concerne uniquement la création de rendez-vous. Lorsque la messagerie
+est désactivée, le front conserve son appel REST de notification.
+
+Voir [la démonstration RabbitMQ](Documentation/RabbitMQ.md).
 
 ## Technologies
 
 - **Backend** : Java 17, Spring Boot 3, Spring Cloud (Gateway, Eureka, Config, OpenFeign)
 - **Sécurité** : Keycloak, OAuth2 / JWT
-- **Messaging** : Apache Kafka
+- **Messaging** : RabbitMQ (Spring AMQP)
 - **Bases de données** : MySQL, PostgreSQL, MongoDB
 - **Frontend** : Angular
 - **DevOps** : Docker, Docker Compose, Git / GitHub

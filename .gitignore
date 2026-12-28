@@ -22,3 +22,6 @@ scripts/diag.log
 Frontend/medicare-front/node_modules/
 Frontend/medicare-front/dist/
 Frontend/medicare-front/.angular/
+
+# Secret local RabbitMQ
+rabbit-local.txt

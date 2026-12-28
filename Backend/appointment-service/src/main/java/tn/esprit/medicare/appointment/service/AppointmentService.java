@@ -30,6 +30,12 @@ import java.util.List;
 @Transactional
 public class AppointmentService {
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
+    @org.springframework.beans.factory.annotation.Value("${medicare.messaging.enabled:false}")
+    private boolean messaging;
+
     private final AppointmentRepository repository;
     private final AppointmentHistoryRepository historyRepository;
     private final UserClient userClient;
@@ -68,7 +74,8 @@ public class AppointmentService {
         a.setStatus(AppointmentStatus.CONFIRMED);
         Appointment saved = repository.save(a);
         historyRepository.save(new AppointmentHistory(saved, null, AppointmentStatus.CONFIRMED, "Rendez-vous réservé"));
-        return mapper.toResponse(saved);
+        if (messaging) em.persist(new tn.esprit.medicare.appointment.messaging.BookingEvent(saved));
+        return mapper.toResponse(saved, messaging);
     }
 
     @Transactional(readOnly = true)

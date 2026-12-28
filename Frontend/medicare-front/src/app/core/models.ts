@@ -39,6 +39,7 @@ export interface Slot {
 export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
 
 export interface Appointment {
+  notificationQueued?: boolean;
   id: number;
   patientId: number;
   doctorId: number;

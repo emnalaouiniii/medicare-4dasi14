@@ -16,6 +16,20 @@
 # ==========================================================================
 
 services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: medicare-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: demo
+      RABBITMQ_DEFAULT_PASS: "${AWD_RABBIT_PASSWORD:-medicare-local-demo}"
+    volumes:
+      - mq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 20
+
 
   # ---------------------------------------------------------------- BASES
   mysql:
@@ -128,11 +142,17 @@ services:
     ports:
       - "8083:8083"
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: demo
+      SPRING_RABBITMQ_PASSWORD: "${AWD_RABBIT_PASSWORD:-medicare-local-demo}"
       DB_HOST: mysql
       DB_PORT: 3306
       DB_PASSWORD: root
       EUREKA_URL: http://eureka-server:8761/eureka/
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       eureka-server:
@@ -196,9 +216,15 @@ services:
     ports:
       - "8087:8087"
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: demo
+      SPRING_RABBITMQ_PASSWORD: "${AWD_RABBIT_PASSWORD:-medicare-local-demo}"
       MONGO_URI: mongodb://mongo:27017/medicare_notification_db
       EUREKA_URL: http://eureka-server:8761/eureka/
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       mongo:
         condition: service_healthy
       eureka-server:
@@ -254,6 +280,7 @@ services:
 
 # Volumes : les données des bases restent après "docker compose down"
 volumes:
+  mq-data:
   mysql-data:
   postgres-data:
   mongo-data:
