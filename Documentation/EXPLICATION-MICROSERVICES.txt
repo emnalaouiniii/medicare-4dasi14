@@ -1,4 +1,4 @@
-﻿==========================================================================
+==========================================================================
   MEDICARE – EXPLICATION DES MICROSERVICES, DE DOCKER ET DES TESTS
   Projet Architecture Web Distribuée – ESPRIT 4DAS-I14
 ==========================================================================
@@ -352,14 +352,16 @@ Dockerfile du front : étape 1 node:20 (npm ci + ng build), étape 2
 nginx:alpine qui sert le site sur le port 80 et redirige /api vers
 api-gateway:5000.
 
-docker-compose.yml (dossier Backend) : 15 conteneurs
-  - mysql:8.0      (port PC 3307)  : bases user, appointment, form
-  - postgres:16    (port PC 5433)  : bases prescription, billing
-  - mongo:7        (port PC 27018) : bases record, notification
+docker-compose.yml (racine) : 24 conteneurs
+  - mysql:8.0      (interne) : bases user, appointment, form, certificate
+  - postgres:16    (interne)  : bases prescription, billing
+  - mongo:7        (interne) : bases record, notification
   - keycloak:26.0  (port PC 8180)  : realm medicare importé
   - eureka-server 8761, api-gateway 5000
   - user 8081, appointment 8083, medical-record 8084, prescription 8085,
     billing 8086, notification 8087, form 8088, certificate 8089
+  - secondes instances : 8091 et 8093 a 8099
+  - RabbitMQ (console 15672)
   - frontend 4200 (nginx)
   Entre conteneurs, on utilise le NOM du service comme adresse :
     DB_HOST=mysql, EUREKA_URL=http://eureka-server:8761/eureka/,

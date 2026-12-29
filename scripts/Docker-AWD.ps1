@@ -1,20 +1,10 @@
 param([ValidateSet('start','check','stop','verify')][string]$mode='start')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$files=@('compose','-p','medicare-awd','-f','Backend/docker-compose.yml','-f','Backend/compose.awd.yml')
+$files=@('compose')
 $env:COMPOSE_PARALLEL_LIMIT='2'
 $state=Join-Path $env:LOCALAPPDATA 'MediCare-AWD'
-$secret=Join-Path $state 'rabbit-local.txt'
-if(Test-Path -LiteralPath 'C:\MediCare-local\rabbit-local.txt'){$secret='C:\MediCare-local\rabbit-local.txt'}
-if($mode -eq 'check'){
- $env:AWD_RABBIT_PASSWORD='config-check-only'
-}else{
- New-Item -ItemType Directory -Force -Path $state | Out-Null
- if(!(Test-Path -LiteralPath $secret)){
-  [Guid]::NewGuid().ToString('N') | Set-Content -LiteralPath $secret -Encoding ascii
- }
- $env:AWD_RABBIT_PASSWORD=(Get-Content -LiteralPath $secret -Raw).Trim()
-}
+if($mode -ne 'check'){New-Item -ItemType Directory -Force -Path $state | Out-Null}
 function Compose-Awd { & docker @files @args; if($LASTEXITCODE -ne 0){throw "Echec Docker Compose : $args"} }
 function Wait-Awd($name,$test){
  Write-Host "Attente de $name..."
@@ -37,7 +27,7 @@ $cfg=(Compose-Awd config --format json | Out-String | ConvertFrom-Json).services
 if($cfg.PSObject.Properties.Name.Count -ne 24){throw 'Configuration inattendue'}
 foreach($key in $cfg.PSObject.Properties.Name){
  $service=$cfg.$key
- if($service.build -and !(Test-Path (Join-Path $service.build.context 'Dockerfile'))){throw "Dockerfile absent : $key"}
+ if($service.build -and !$service.build.dockerfile_inline -and !(Test-Path (Join-Path $service.build.context 'Dockerfile'))){throw "Dockerfile absent : $key"}
  foreach($port in $service.ports){if($port.host_ip -ne '127.0.0.1'){throw "Port non local : $key"}}
 }
 $copies=@($business | ForEach-Object {$_.Replace('-service','-2')})
@@ -59,7 +49,7 @@ function Test-Instances([int]$count,[bool]$gateway){
 }
 function Confirm-Stack {
  Wait-Awd 'RabbitMQ - file de confirmation avec deux consommateurs' {
-  $token=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("demo:$env:AWD_RABBIT_PASSWORD"))
+  $token=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("demo:$($cfg.rabbitmq.environment.RABBITMQ_DEFAULT_PASS)"))
   $queues=Invoke-RestMethod 'http://127.0.0.1:15672/api/queues' -Headers @{Authorization="Basic $token"} -TimeoutSec 8
   $queue=$queues | Where-Object {$_.vhost -eq '/' -and $_.name -eq 'notifications.appointment.confirmed.v1'}
   return ($queue.consumers -eq 2)
@@ -91,12 +81,6 @@ if($mode -eq 'verify'){Confirm-Stack;return}
 Write-Host 'Construction des images MediCare'
 Compose-Awd build
 Write-Host '1/5 Bases, Keycloak et RabbitMQ'
-# Initialiser uniquement le volume H2, sans modifier l'utilisateur du serveur.
-$kcVolume=(Compose-Awd config --format json | Out-String | ConvertFrom-Json).volumes.'kc-data'.name
-if($kcVolume -ne 'medicare-awd_kc-data'){throw "Volume Keycloak inattendu : $kcVolume"}
-Write-Host 'Preparation des droits du volume Keycloak'
-& docker run --rm --network none --user 0:0 --mount "type=volume,source=$kcVolume,target=/kc" --entrypoint sh postgres:16 -ec 'chown 1000:0 /kc && chmod u+rwx /kc'
-if($LASTEXITCODE -ne 0){throw 'Preparation du volume H2 impossible'}
 Compose-Awd up -d --no-build --wait --wait-timeout 300 mysql postgres mongo keycloak rabbitmq
 Wait-Awd Keycloak {Web-Awd 'http://127.0.0.1:8180/realms/medicare'}
 Write-Host '2/5 Eureka'
@@ -114,7 +98,7 @@ Write-Host '5/5 Frontend'
 Compose-Awd up -d --no-deps --no-build frontend
 Wait-Awd Interface {Web-Awd 'http://localhost:4200/'}
 Confirm-Stack
-Write-Host "RabbitMQ : http://localhost:15672 - demo - mot de passe dans $secret"
+Write-Host "RabbitMQ : http://localhost:15672 - demo - voir README.md"
 Write-Host 'RabbitMQ : appointment.confirmed.v1 -> notifications.appointment.confirmed.v1'
 Start-Process 'http://localhost:8761/'
 Start-Process 'http://localhost:5000/swagger-ui.html'

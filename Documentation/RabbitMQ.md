@@ -15,8 +15,8 @@ Les messages rejetés après les tentatives vont dans la file suffixée par `.fa
 
 ## Démonstration avec des données fictives
 
-1. Lancer `Lancer-Docker.cmd` depuis la racine du dépôt. Attendre la vérification des deux consommateurs.
-2. Ouvrir http://localhost:15672 avec demo et le mot de passe du fichier indiqué par le lanceur en fin de démarrage.
+1. Lancer `docker compose up -d --build` depuis la racine du dépôt. Attendre la vérification des deux consommateurs.
+2. Ouvrir http://localhost:15672 avec demo et le mot de passe décrit dans le README (variable AWD_RABBIT_PASSWORD ou valeur de démonstration).
    Dans Queues and Streams, ouvrir `notifications.appointment.confirmed.v1`. Vérifier Consumers = 2.
 3. Dans Docker Desktop, arrêter uniquement notification-service et notification-2. Attendre Consumers = 0.
 4. Sur http://localhost:4200 réserver un créneau libre comme patient. Après actualisation, Ready doit augmenter de 1.

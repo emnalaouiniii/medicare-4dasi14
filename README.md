@@ -12,17 +12,17 @@ Installer Git et Docker Desktop en mode conteneurs Linux avec Docker Compose v2.
 
 ```bat
 git pull --ff-only origin main
-Lancer-Docker.cmd
+docker compose up -d --build
 ```
 
 On peut aussi double-cliquer sur **Lancer-Docker.cmd** à la racine. Le chemin du dépôt est libre. Fermer la version Windows de MediCare si elle occupe les mêmes ports. Le premier lancement télécharge les images et dépendances. Aucun lancement séparé de XAMPP, Java ou Node n’est nécessaire.
 
-Le lanceur combine Backend/docker-compose.yml et Backend/compose.awd.yml. Attendre les contrôles des 24 conteneurs, des deux consommateurs RabbitMQ et des 17 instances UP dans Eureka. Les anciens scripts Docker de la version simple ne lancent pas cette configuration.
+Le seul fichier est `docker-compose.yml` à la racine. La commande `docker compose up -d --build` lance les 24 conteneurs. Le démarrage se poursuit en arrière-plan. Contrôler avec `docker compose ps -a` puis vérifier les 17 instances UP dans Eureka. Pour arrêter sans supprimer les volumes, utiliser `docker compose down`.
 
 - [Application](http://localhost:4200/) · [Eureka](http://localhost:8761/) · [Swagger des 8 services](http://localhost:5000/swagger-ui.html)
 - [Keycloak](http://localhost:8180/) · [RabbitMQ](http://localhost:15672/) · [Démo de réservation](Documentation/RabbitMQ.md)
 - Ports des services : 8081 et 8083 à 8089, puis 8091 et 8093 à 8099 pour les secondes instances.
-- RabbitMQ utilise le compte demo. Le mot de passe est généré au premier démarrage dans `%LOCALAPPDATA%\MediCare-AWD\rabbit-local.txt`. Le lanceur réutilise le fichier historique de `C:\MediCare-local` si présent. Garder ce fichier privé et le conserver avec le volume local.
+- RabbitMQ local utilise `demo` et par défaut `medicare-local-demo` pour la démonstration. Pour réutiliser un volume RabbitMQ existant, conserver son ancien mot de passe dans un fichier `.env` à la racine avec `AWD_RABBIT_PASSWORD=valeur`. Ne pas publier ce fichier. Sur une installation neuve, aucun fichier supplémentaire à créer.
 - Depuis CMD, utiliser `Lancer-Docker.cmd check` pour valider la configuration, `Lancer-Docker.cmd verify` pour vérifier le démarrage et `Lancer-Docker.cmd stop` pour arrêter sans supprimer les volumes.
 
 Chaque PC dispose de ses propres bases. Git ne transfère ni les comptes créés localement ni les données des patients.

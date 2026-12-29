@@ -1,0 +1,550 @@
+name: medicare-awd
+services:
+  api-gateway:
+    restart: on-failure
+    container_name: awd-api-gateway
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=api-gateway:5000
+        -Dserver.port=5000 -Deureka.instance.status-page-url=http://localhost:5000/actuator/health
+        -Deureka.client.registry-fetch-interval-seconds=5 -Dspring.cloud.gateway.globalcors.cors-configurations.[/**].allowedOrigins=http://localhost:4200
+    image: medicare/api-gateway
+    build:
+      context: ./Backend/api-gateway
+      dockerfile: Dockerfile
+    depends_on:
+      appointment-2:
+        condition: service_started
+      appointment-service:
+        condition: service_started
+      billing-2:
+        condition: service_started
+      billing-service:
+        condition: service_started
+      certificate-2:
+        condition: service_started
+      certificate-service:
+        condition: service_started
+      form-2:
+        condition: service_started
+      form-service:
+        condition: service_started
+      medical-record-2:
+        condition: service_started
+      medical-record-service:
+        condition: service_started
+      notification-2:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      prescription-2:
+        condition: service_started
+      prescription-service:
+        condition: service_started
+      user-2:
+        condition: service_started
+      user-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5000:5000"
+  appointment-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-appointment-2
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8093
+        -Dserver.port=8093 -Deureka.instance.status-page-url=http://localhost:8093/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
+    image: medicare/appointment-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8093:8093"
+  appointment-service:
+    restart: on-failure
+    container_name: awd-appointment-service
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8083
+        -Dserver.port=8083 -Deureka.instance.status-page-url=http://localhost:8083/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
+    image: medicare/appointment-service
+    build:
+      context: ./Backend/appointment-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8083:8083"
+  billing-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-billing-2
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8096
+        -Dserver.port=8096 -Deureka.instance.status-page-url=http://localhost:8096/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/billing-service
+    depends_on:
+      billing-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8096:8096"
+  billing-service:
+    restart: on-failure
+    container_name: awd-billing-service
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8086
+        -Dserver.port=8086 -Deureka.instance.status-page-url=http://localhost:8086/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/billing-service
+    build:
+      context: ./Backend/billing-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8086:8086"
+  certificate-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-certificate-2
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8099
+        -Dserver.port=8099 -Deureka.instance.status-page-url=http://localhost:8099/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/certificate-service
+    depends_on:
+      certificate-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8099:8099"
+  certificate-service:
+    restart: on-failure
+    container_name: awd-certificate-service
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8089
+        -Dserver.port=8089 -Deureka.instance.status-page-url=http://localhost:8089/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/certificate-service
+    build:
+      context: ./Backend/certificate-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8089:8089"
+  eureka-server:
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8761"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    container_name: awd-eureka-server
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.server.response-cache-update-interval-ms=5000
+    image: medicare/eureka-server
+    build:
+      context: ./Backend/eureka-server
+      dockerfile: Dockerfile
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8761:8761"
+  form-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-form-2
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8098
+        -Dserver.port=8098 -Deureka.instance.status-page-url=http://localhost:8098/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/form-service
+    depends_on:
+      form-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8098:8098"
+  form-service:
+    restart: on-failure
+    container_name: awd-form-service
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8088
+        -Dserver.port=8088 -Deureka.instance.status-page-url=http://localhost:8088/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/form-service
+    build:
+      context: ./Backend/form-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8088:8088"
+  frontend:
+    restart: on-failure
+    container_name: awd-frontend
+    image: medicare/frontend
+    build:
+      context: ./Frontend/medicare-front
+      dockerfile: Dockerfile
+    depends_on:
+      api-gateway:
+        condition: service_started
+    ports:
+      - "127.0.0.1:4200:80"
+  keycloak:
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/medicare HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+    container_name: awd-keycloak
+    command:
+      - start-dev
+      - --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    # Un volume H2 neuf doit appartenir au compte Keycloak.
+    build:
+      context: ./Backend/docker/keycloak
+      dockerfile_inline: |
+        FROM quay.io/keycloak/keycloak:26.0
+        USER 1000
+        WORKDIR /opt/keycloak/data/h2
+        WORKDIR /opt/keycloak
+    volumes:
+      - type: bind
+        source: ./Backend/docker/keycloak/medicare-realm.json
+        target: /opt/keycloak/data/import/medicare-realm.json
+        read_only: true
+        bind: {}
+      - type: volume
+        source: kc-data
+        target: /opt/keycloak/data/h2
+        volume: {}
+    ports:
+      - "127.0.0.1:8180:8080"
+  medical-record-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-medical-record-2
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8094
+        -Dserver.port=8094 -Deureka.instance.status-page-url=http://localhost:8094/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MONGO_URI: mongodb://mongo:27017/medicare_record_db
+    image: medicare/medical-record-service
+    depends_on:
+      medical-record-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8094:8094"
+  medical-record-service:
+    restart: on-failure
+    container_name: awd-medical-record-service
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8084
+        -Dserver.port=8084 -Deureka.instance.status-page-url=http://localhost:8084/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MONGO_URI: mongodb://mongo:27017/medicare_record_db
+    image: medicare/medical-record-service
+    build:
+      context: ./Backend/medical-record-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8084:8084"
+  mongo:
+    container_name: awd-mongo
+    image: mongo:7
+    volumes:
+      - type: volume
+        source: mongo-data
+        target: /data/db
+        volume: {}
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - db.adminCommand('ping')
+      timeout: 5s
+      interval: 10s
+      retries: 12
+  mysql:
+    container_name: awd-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    image: mysql:8.0
+    volumes:
+      - type: volume
+        source: mysql-data
+        target: /var/lib/mysql
+        volume: {}
+    healthcheck:
+      test:
+        - CMD
+        - mysqladmin
+        - ping
+        - -h
+        - localhost
+        - -proot
+      timeout: 5s
+      interval: 10s
+      retries: 12
+  notification-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-notification-2
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8097
+        -Dserver.port=8097 -Deureka.instance.status-page-url=http://localhost:8097/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MEDICARE_MESSAGING_ENABLED: "true"
+      MONGO_URI: mongodb://mongo:27017/medicare_notification_db
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
+    image: medicare/notification-service
+    depends_on:
+      notification-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8097:8097"
+  notification-service:
+    restart: on-failure
+    container_name: awd-notification-service
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8087
+        -Dserver.port=8087 -Deureka.instance.status-page-url=http://localhost:8087/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      MEDICARE_MESSAGING_ENABLED: "true"
+      MONGO_URI: mongodb://mongo:27017/medicare_notification_db
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
+    image: medicare/notification-service
+    build:
+      context: ./Backend/notification-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8087:8087"
+  postgres:
+    container_name: awd-postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+    image: postgres:16
+    volumes:
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql/data
+        volume: {}
+      - type: bind
+        source: ./Backend/docker/postgres-init.sql
+        target: /docker-entrypoint-initdb.d/init.sql
+        read_only: true
+        bind: {}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres
+      timeout: 5s
+      interval: 10s
+      retries: 12
+  prescription-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-prescription-2
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8095
+        -Dserver.port=8095 -Deureka.instance.status-page-url=http://localhost:8095/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/prescription-service
+    depends_on:
+      prescription-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8095:8095"
+  prescription-service:
+    restart: on-failure
+    container_name: awd-prescription-service
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8085
+        -Dserver.port=8085 -Deureka.instance.status-page-url=http://localhost:8085/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+    image: medicare/prescription-service
+    build:
+      context: ./Backend/prescription-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8085:8085"
+  rabbitmq:
+    environment:
+      RABBITMQ_DEFAULT_PASS: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      RABBITMQ_DEFAULT_USER: demo
+    hostname: awd-rabbitmq
+    image: rabbitmq:4-management
+    volumes:
+      - type: volume
+        source: mq-data
+        target: /var/lib/rabbitmq
+        volume: {}
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      timeout: 8s
+      interval: 10s
+      retries: 20
+    ports:
+      - "127.0.0.1:15672:15672"
+  user-2:
+    pull_policy: never
+    restart: on-failure
+    container_name: awd-user-2
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8091
+        -Dserver.port=8091 -Deureka.instance.status-page-url=http://localhost:8091/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      KEYCLOAK_URL: http://keycloak:8080
+    image: medicare/user-service
+    depends_on:
+      user-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8091:8091"
+  user-service:
+    restart: on-failure
+    container_name: awd-user-service
+    environment:
+      DB_HOST: mysql
+      DB_PASSWORD: root
+      DB_PORT: "3306"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8081
+        -Dserver.port=8081 -Deureka.instance.status-page-url=http://localhost:8081/swagger-ui/index.html
+        -Deureka.client.registry-fetch-interval-seconds=5
+      KEYCLOAK_URL: http://keycloak:8080
+    image: medicare/user-service
+    build:
+      context: ./Backend/user-service
+      dockerfile: Dockerfile
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+networks:
+  default:
+    name: medicare-awd_default
+volumes:
+  kc-data:
+    name: medicare-awd_kc-data
+  mongo-data:
+    name: medicare-awd_mongo-data
+  mq-data:
+    name: medicare-awd_mq-data
+  mysql-data:
+    name: medicare-awd_mysql-data
+  postgres-data:
+    name: medicare-awd_postgres-data
