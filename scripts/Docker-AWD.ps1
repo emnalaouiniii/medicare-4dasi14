@@ -48,11 +48,24 @@ function Test-Instances([int]$count,[bool]$gateway){
  return $true
 }
 function Confirm-Stack {
- Wait-Awd 'RabbitMQ - file de confirmation avec deux consommateurs' {
+ foreach($path in 'users','appointments','medical-records','prescriptions','invoices','notifications','forms/doctor','certificates'){
+  try {
+   $null=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:5000/api/$path" -TimeoutSec 10
+  } catch {
+   if([int]$_.Exception.Response.StatusCode -eq 401){continue}
+   throw
+  }
+  throw "API /api/$path accessible sans jeton. Reconstruire la Gateway avec docker compose up -d --build"
+ }
+ Write-Host '8 API protegees - HTTP 401 sans jeton' -ForegroundColor Green
+ Wait-Awd 'RabbitMQ - quatre files avec deux consommateurs chacune' {
   $token=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("demo:$($cfg.rabbitmq.environment.RABBITMQ_DEFAULT_PASS)"))
   $queues=Invoke-RestMethod 'http://127.0.0.1:15672/api/queues' -Headers @{Authorization="Basic $token"} -TimeoutSec 8
-  $queue=$queues | Where-Object {$_.vhost -eq '/' -and $_.name -eq 'notifications.appointment.confirmed.v1'}
-  return ($queue.consumers -eq 2)
+  foreach($name in 'notifications.appointment.confirmed.v1','notifications.prescription.created.v1','notifications.payment.completed.v1','notifications.certificate.issued.v1'){
+   $queue=$queues | Where-Object {$_.vhost -eq '/' -and $_.name -eq $name}
+   if($queue.consumers -ne 2){return $false}
+  }
+  return $true
  }
  Wait-Awd '24 conteneurs en cours et 17 instances Eureka UP' {
   $running=@(Compose-Awd ps --status running --services)
@@ -63,13 +76,13 @@ function Confirm-Stack {
    $p=$cfg.$n.ports[0].published
    if((Invoke-RestMethod "http://127.0.0.1:$p/actuator/health" -TimeoutSec 8).status -ne 'UP'){return $false}
   }
-  return ((Web-Awd 'http://localhost:4200/') -and (Web-Awd 'http://127.0.0.1:8180/realms/medicare') -and (Web-Awd 'http://127.0.0.1:5000/api/appointments') -and (Web-Awd 'http://localhost:15672/'))
+  return ((Web-Awd 'http://localhost:4200/') -and (Web-Awd 'http://127.0.0.1:8180/realms/medicare') -and (Web-Awd 'http://127.0.0.1:5000/actuator/health') -and (Web-Awd 'http://localhost:15672/'))
  }
  $a=(Invoke-RestMethod http://127.0.0.1:8761/eureka/apps -Headers @{Accept='application/json'} -TimeoutSec 8).applications.application
  $a | ForEach-Object {"$($_.name) : "+(($_.instance | ForEach-Object {"$($_.instanceId) $($_.status)"}) -join ', ')} | Tee-Object -FilePath (Join-Path $state 'docker-eureka.txt')
  Compose-Awd ps
 }
-foreach($n in 'appointment-service','notification-service','appointment-2','notification-2'){
+foreach($n in 'appointment-service','notification-service','appointment-2','notification-2','billing-service','billing-2','prescription-service','prescription-2','certificate-service','certificate-2'){
  $envMq=$cfg.$n.environment
  if($envMq.MEDICARE_MESSAGING_ENABLED -ne 'true' -or $envMq.SPRING_RABBITMQ_HOST -ne 'rabbitmq' -or $envMq.SPRING_RABBITMQ_USERNAME -cne $cfg.rabbitmq.environment.RABBITMQ_DEFAULT_USER -or $envMq.SPRING_RABBITMQ_PASSWORD -cne $cfg.rabbitmq.environment.RABBITMQ_DEFAULT_PASS){throw "Configuration RabbitMQ incorrecte pour $n"}
 }
@@ -93,13 +106,13 @@ Compose-Awd up -d --no-deps --no-build --pull never @copies
 Wait-Awd 'Deux instances UP pour chacun des huit services' {Test-Instances 2 $false}
 Write-Host '4/5 API Gateway'
 Compose-Awd up -d --no-deps --no-build api-gateway
-Wait-Awd Gateway {Web-Awd 'http://127.0.0.1:5000/api/appointments'}
+Wait-Awd Gateway {Web-Awd 'http://127.0.0.1:5000/actuator/health'}
 Write-Host '5/5 Frontend'
 Compose-Awd up -d --no-deps --no-build frontend
 Wait-Awd Interface {Web-Awd 'http://localhost:4200/'}
 Confirm-Stack
 Write-Host "RabbitMQ : http://localhost:15672 - demo - voir README.md"
-Write-Host 'RabbitMQ : appointment.confirmed.v1 -> notifications.appointment.confirmed.v1'
+Write-Host 'RabbitMQ : 4 flux vers notification-service'
 Start-Process 'http://localhost:8761/'
 Start-Process 'http://localhost:5000/swagger-ui.html'
 Start-Process 'http://localhost:4200/'

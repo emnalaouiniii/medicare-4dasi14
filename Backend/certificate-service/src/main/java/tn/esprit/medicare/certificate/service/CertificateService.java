@@ -1,5 +1,6 @@
 package tn.esprit.medicare.certificate.service;
 
+import tn.esprit.medicare.certificate.messaging.CertificateEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.medicare.certificate.client.UserClient;
@@ -26,6 +27,11 @@ import java.util.List;
 @Service
 @Transactional
 public class CertificateService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+    @org.springframework.beans.factory.annotation.Value("${medicare.messaging.enabled:false}")
+    private boolean messagingEnabled;
+
 
     private final CertificateRequestRepository requests;
     private final CertificateRepository certificates;
@@ -91,6 +97,10 @@ public class CertificateService {
         req.setStatus(RequestStatus.APPROVED);
         req.setProcessedAt(LocalDateTime.now());
         requests.save(req);
+        if (messagingEnabled) {
+            em.persist(new CertificateEvent(saved.getId(), saved.getPatientId()));
+            saved.setNotificationQueued(true);
+        }
         return certificates.save(saved);
     }
 

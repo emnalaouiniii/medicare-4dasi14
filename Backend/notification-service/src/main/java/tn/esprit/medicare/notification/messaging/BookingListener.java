@@ -43,6 +43,46 @@ public class BookingListener {
         n.setMessage("Votre rendez-vous n°" + event.appointmentId() + " du "
                 + event.scheduledAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy à HH:mm"))
                 + " est confirmé.");
+        store(n);
+    }
+
+    record PatientEvent(UUID eventId, long resourceId, long patientId) {}
+
+    @RabbitListener(queues = {"notifications." + RabbitTopology.PRESCRIPTION,
+            "notifications." + RabbitTopology.PAYMENT, "notifications." + RabbitTopology.CERTIFICATE})
+    public void receivePatientEvent(Message message) throws IOException {
+        PatientEvent event = json.readValue(message.getBody(), PatientEvent.class);
+        if (event == null || event.eventId() == null || event.patientId() <= 0 || event.resourceId() <= 0) {
+            throw new IllegalArgumentException("Evenement incomplet");
+        }
+        Notification n = new Notification();
+        n.setRecipientId(Long.toString(event.patientId()));
+        n.setChannel(Channel.IN_APP);
+        String key = message.getMessageProperties().getReceivedRoutingKey();
+        if (key == null) throw new IllegalArgumentException("Cle absente");
+        n.setId(key + "-" + event.eventId());
+        switch (key) {
+            case RabbitTopology.PRESCRIPTION -> {
+                n.setType(NotificationType.PRESCRIPTION_CREATED);
+                n.setSubject("Ordonnance disponible");
+                n.setMessage("Votre ordonnance #" + event.resourceId() + " est disponible.");
+            }
+            case RabbitTopology.PAYMENT -> {
+                n.setType(NotificationType.PAYMENT_COMPLETED);
+                n.setSubject("Paiement reçu");
+                n.setMessage("Le paiement de la facture #" + event.resourceId() + " est confirmé.");
+            }
+            case RabbitTopology.CERTIFICATE -> {
+                n.setType(NotificationType.CERTIFICATE_ISSUED);
+                n.setSubject("Certificat disponible");
+                n.setMessage("Votre certificat #" + event.resourceId() + " est disponible.");
+            }
+            default -> throw new IllegalArgumentException("Cle inconnue");
+        }
+        store(n);
+    }
+
+    private void store(Notification n) {
         n.setSentAt(LocalDateTime.now());
         n.setRead(false);
         try {

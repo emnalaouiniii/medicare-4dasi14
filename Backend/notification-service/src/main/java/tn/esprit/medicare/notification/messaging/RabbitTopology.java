@@ -12,12 +12,24 @@ public class RabbitTopology {
     public static final String KEY = "appointment.confirmed.v1";
     public static final String QUEUE = "notifications.appointment.confirmed.v1";
 
+    public static final String PRESCRIPTION = "prescription.created.v1";
+    public static final String PAYMENT = "payment.completed.v1";
+    public static final String CERTIFICATE = "certificate.issued.v1";
+
     @Bean
-    Declarables appointmentBindings() {
+    Declarables notificationBindings() {
         DirectExchange events = new DirectExchange(EXCHANGE);
-        Queue failed = QueueBuilder.durable(QUEUE + ".failed").build();
-        Queue inbox = QueueBuilder.durable(QUEUE).deadLetterExchange("")
-                .deadLetterRoutingKey(failed.getName()).build();
-        return new Declarables(events, failed, inbox, BindingBuilder.bind(inbox).to(events).with(KEY));
+        var declarations = new java.util.ArrayList<Declarable>();
+        declarations.add(events);
+        for (String key : java.util.List.of(KEY, PRESCRIPTION, PAYMENT, CERTIFICATE)) {
+            String name = "notifications." + key;
+            Queue failed = QueueBuilder.durable(name + ".failed").build();
+            Queue inbox = QueueBuilder.durable(name).deadLetterExchange("")
+                    .deadLetterRoutingKey(failed.getName()).build();
+            declarations.add(failed);
+            declarations.add(inbox);
+            declarations.add(BindingBuilder.bind(inbox).to(events).with(key));
+        }
+        return new Declarables(declarations);
     }
 }

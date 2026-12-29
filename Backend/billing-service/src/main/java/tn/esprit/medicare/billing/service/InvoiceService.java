@@ -1,5 +1,6 @@
 package tn.esprit.medicare.billing.service;
 
+import tn.esprit.medicare.billing.messaging.PaymentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.medicare.billing.client.UserClient;
@@ -28,6 +29,11 @@ import java.util.List;
 @Service
 @Transactional
 public class InvoiceService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+    @org.springframework.beans.factory.annotation.Value("${medicare.messaging.enabled:false}")
+    private boolean messagingEnabled;
+
 
     private final InvoiceRepository repository;
     private final UserClient userClient;
@@ -102,7 +108,8 @@ public class InvoiceService {
         p.setPaidAt(LocalDateTime.now());
         i.setPayment(p);
         i.setStatus(InvoiceStatus.PAID);
-        return mapper.toResponse(repository.save(i));
+        if (messagingEnabled) em.persist(new PaymentEvent(i.getId(), i.getPatientId()));
+        return mapper.toResponse(repository.save(i), messagingEnabled);
     }
 
     public InvoiceResponse cancel(Long id) {

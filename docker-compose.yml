@@ -4,6 +4,7 @@ services:
     restart: on-failure
     container_name: awd-api-gateway
     environment:
+      KEYCLOAK_URL: http://keycloak:8080
       EUREKA_URL: http://eureka-server:8761/eureka/
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=api-gateway:5000
         -Dserver.port=5000 -Deureka.instance.status-page-url=http://localhost:5000/actuator/health
@@ -106,6 +107,10 @@ services:
     restart: on-failure
     container_name: awd-billing-2
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
@@ -114,6 +119,8 @@ services:
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/billing-service
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       billing-service:
         condition: service_started
     ports:
@@ -122,6 +129,10 @@ services:
     restart: on-failure
     container_name: awd-billing-service
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
@@ -133,6 +144,8 @@ services:
       context: ./Backend/billing-service
       dockerfile: Dockerfile
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
       postgres:
@@ -144,6 +157,10 @@ services:
     restart: on-failure
     container_name: awd-certificate-2
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: mysql
       DB_PASSWORD: root
       DB_PORT: "3306"
@@ -153,6 +170,8 @@ services:
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/certificate-service
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       certificate-service:
         condition: service_started
     ports:
@@ -161,6 +180,10 @@ services:
     restart: on-failure
     container_name: awd-certificate-service
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: mysql
       DB_PASSWORD: root
       DB_PORT: "3306"
@@ -173,6 +196,8 @@ services:
       context: ./Backend/certificate-service
       dockerfile: Dockerfile
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
       mysql:
@@ -435,6 +460,10 @@ services:
     restart: on-failure
     container_name: awd-prescription-2
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
@@ -443,6 +472,8 @@ services:
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/prescription-service
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       prescription-service:
         condition: service_started
     ports:
@@ -451,6 +482,10 @@ services:
     restart: on-failure
     container_name: awd-prescription-service
     environment:
+      MEDICARE_MESSAGING_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
+      SPRING_RABBITMQ_USERNAME: demo
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
@@ -462,6 +497,8 @@ services:
       context: ./Backend/prescription-service
       dockerfile: Dockerfile
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
       postgres:

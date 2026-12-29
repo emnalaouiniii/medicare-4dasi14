@@ -11,6 +11,11 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "certificates")
 public class Certificate {
+    @Transient
+    private boolean notificationQueued;
+    public boolean isNotificationQueued() { return notificationQueued; }
+    public void setNotificationQueued(boolean queued) { notificationQueued = queued; }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

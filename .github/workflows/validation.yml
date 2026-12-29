@@ -1,0 +1,33 @@
+name: Validation MediCare
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: Frontend/medicare-front/package-lock.json
+      - name: Compilation et tests Java
+        run: mvn -B -f Backend/pom.xml verify
+      - name: Compilation du front
+        working-directory: Frontend/medicare-front
+        run: npm ci --no-audit --no-fund && npm run build -- --configuration production
+      - name: Verification des 24 services
+        run: |
+          docker compose config --quiet
+          test "$(docker compose config --services | wc -l)" -eq 24
+      - name: Verification de la collection et du realm
+        run: |
+          python -m json.tool Documentation/MediCare.postman_collection.json >/dev/null
+          python -m json.tool Documentation/medicare-realm.json >/dev/null

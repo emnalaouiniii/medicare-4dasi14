@@ -228,7 +228,7 @@ export class CertificatesComponent implements OnInit {
     this.api.issueCertificate(r.id, { content: f.content.trim(), restDays: f.restDays, startDate: f.startDate || null }).subscribe({
       next: c => {
         this.toast.ok(`Certificat ${c.number} délivré`);
-        this.notifyPatient(r, 'Certificat disponible', `Votre ${CERT_TYPE_LABEL[r.type].toLowerCase()} (${c.number}) est prêt : vous pouvez l'imprimer dans "Certificats".`);
+        if (!c.notificationQueued) this.notifyPatient(r, 'Certificat disponible', `Votre ${CERT_TYPE_LABEL[r.type].toLowerCase()} (${c.number}) est prêt : vous pouvez l'imprimer dans "Certificats".`);
         delete this.drafts[r.id];
         this.load();
       },

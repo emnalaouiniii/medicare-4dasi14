@@ -10,9 +10,13 @@ import tn.esprit.medicare.billing.entity.Payment;
 public class InvoiceMapper {
 
     public InvoiceResponse toResponse(Invoice i) {
+        return toResponse(i, false);
+    }
+
+    public InvoiceResponse toResponse(Invoice i, boolean queued) {
         Payment p = i.getPayment();
         PaymentDto payment = p == null ? null : new PaymentDto(p.getId(), p.getMethod(), p.getAmount(), p.getPaidAt());
         return new InvoiceResponse(i.getId(), i.getPatientId(), i.getDoctorId(), i.getAppointmentId(),
-                i.getAmount(), i.getIssueDate(), i.getStatus(), payment);
+                i.getAmount(), i.getIssueDate(), i.getStatus(), payment, queued);
     }
 }

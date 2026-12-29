@@ -112,6 +112,7 @@ export interface Prescription {
 }
 
 export interface Invoice {
+  notificationQueued?: boolean;
   id: number;
   patientId: number;
   doctorId: number;
@@ -178,6 +179,7 @@ export interface CertificateRequest {
 }
 
 export interface Certificate {
+  notificationQueued?: boolean;
   id: number;
   number: string;
   requestId: number;

@@ -1,3 +1,6 @@
+import { HttpClient } from '@angular/common/http';
+import { AsyncPipe } from '@angular/common';
+import { SecureMediaPipe } from './secure-media.pipe';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
@@ -19,7 +22,7 @@ export const IMAGE_TYPE_LABEL: Record<ImageType, string> = {
 @Component({
   selector: 'app-imaging',
   standalone: true,
-  imports: [FormsModule, IconComponent],
+  imports: [SecureMediaPipe, AsyncPipe, FormsModule, IconComponent],
   template: `
   @if (canEdit()) {
     @if (!open()) {
@@ -57,7 +60,7 @@ export const IMAGE_TYPE_LABEL: Record<ImageType, string> = {
     @for (img of images(); track img.id) {
       <figure class="shot">
         <button type="button" class="thumb" (click)="show(img)" [attr.aria-label]="'Ouvrir ' + img.title">
-          @if (isImage(img)) { <img [src]="url(img)" [alt]="img.title" loading="lazy"> }
+          @if (isImage(img)) { <img [attr.src]="url(img) | secureMedia | async" [alt]="img.title" loading="lazy"> }
           @else { <span class="pdf"><app-icon name="pdf" [size]="34" />PDF</span> }
           <span class="badge-type">{{ typeLabel[img.type] }}</span>
         </button>
@@ -79,10 +82,10 @@ export const IMAGE_TYPE_LABEL: Record<ImageType, string> = {
       <div class="viewer-box" (click)="$event.stopPropagation()">
         <header>
           <div><strong>{{ typeLabel[v.type] }} — {{ v.title }}</strong><small class="muted">{{ d(v.takenAt || v.uploadedAt) }}, {{ names.name(v.doctorId) }}</small></div>
-          <a class="btn small" [href]="url(v)" target="_blank" rel="noopener">Ouvrir en grand</a>
+          <a class="btn small" [attr.href]="url(v) | secureMedia | async" target="_blank" rel="noopener">Ouvrir en grand</a>
           <button type="button" class="icon-btn" (click)="viewing.set(null)" aria-label="Fermer"><app-icon name="close" [size]="20" /></button>
         </header>
-        <img [src]="url(v)" [alt]="v.title">
+        <img [attr.src]="url(v) | secureMedia | async" [alt]="v.title">
         @if (v.description) { <p>{{ v.description }}</p> }
       </div>
     </div>
@@ -90,6 +93,7 @@ export const IMAGE_TYPE_LABEL: Record<ImageType, string> = {
 })
 export class ImagingComponent {
   private api = inject(ApiService);
+  private http = inject(HttpClient);
   private toast = inject(ToastService);
   names = inject(NamesService);
 
@@ -129,7 +133,20 @@ export class ImagingComponent {
 
   show(img: MedicalImage): void {
     if (this.isImage(img)) this.viewing.set(img);
-    else window.open(this.url(img), '_blank', 'noopener');
+    else {
+      const tab = window.open('about:blank', '_blank');
+      if (!tab) return;
+      tab.opener = null;
+      this.http.get(this.url(img), { responseType: 'blob' }).subscribe({
+        next: blob => {
+          if (blob.type !== 'application/pdf') { tab.close(); return; }
+          const url = URL.createObjectURL(blob);
+          tab.location.replace(url);
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        },
+        error: e => { tab.close(); this.toast.error(e); }
+      });
+    }
   }
 
   pick(e: Event): void {

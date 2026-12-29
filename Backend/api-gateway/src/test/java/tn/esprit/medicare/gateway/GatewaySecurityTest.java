@@ -1,0 +1,63 @@
+package tn.esprit.medicare.gateway;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.context.annotation.*;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.config.EnableWebFlux;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Mono;
+
+class GatewaySecurityTest {
+    @Configuration
+    @EnableWebFlux
+    @EnableWebFluxSecurity
+    @Import({GatewaySecurity.class, StubApi.class})
+    static class Config {
+        // Only the decoder is replaced. Actual role mapping and route rules run here.
+        @Bean @Primary ReactiveJwtDecoder testDecoder() {
+            return t -> Mono.just(Jwt.withTokenValue(t).header("alg","RS256").subject("test")
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
+                .claim("realm_access", Map.of("roles", List.of(t))).build());
+        }
+        @Bean static org.springframework.context.support.PropertySourcesPlaceholderConfigurer properties() {
+            var config = new org.springframework.context.support.PropertySourcesPlaceholderConfigurer();
+            var p = new java.util.Properties();
+            p.put("keycloak.base-url", "http://localhost:8180");
+            config.setProperties(p);
+            return config;
+        }
+    }
+
+    @RestController static class StubApi {
+        @RequestMapping("/api/**") String endpoint() { return "ok"; }
+    }
+
+    static Stream<String> routes() {
+        return Stream.of("POST DOCTOR users/1/availabilities", "POST PATIENT appointments",
+            "POST DOCTOR medical-records/1/consultations", "POST DOCTOR prescriptions",
+            "POST DOCTOR invoices", "GET DOCTOR notification-templates",
+            "POST DOCTOR forms/doctor", "POST PATIENT certificates/requests");
+    }
+
+    @ParameterizedTest @MethodSource("routes")
+    void access(String row) {
+        var parts = row.split(" ");
+        var verb = HttpMethod.valueOf(parts[0]);
+        String role = parts[1], path = "/api/" + parts[2];
+        try (var ctx = new AnnotationConfigApplicationContext(Config.class)) {
+            var client = WebTestClient.bindToApplicationContext(ctx).build();
+            client.method(verb).uri(path).exchange().expectStatus().isUnauthorized();
+            client.method(verb).uri(path).headers(h -> h.setBearerAuth(role.equals("DOCTOR") ? "PATIENT" : "DOCTOR"))
+                .exchange().expectStatus().isForbidden();
+            client.method(verb).uri(path).headers(h -> h.setBearerAuth(role)).exchange().expectStatus().isOk();
+        }
+    }
+}

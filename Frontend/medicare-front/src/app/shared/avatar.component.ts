@@ -1,3 +1,5 @@
+import { AsyncPipe } from '@angular/common';
+import { SecureMediaPipe } from './secure-media.pipe';
 import { Component, computed, input, signal } from '@angular/core';
 import { User } from '../core/models';
 
@@ -5,10 +7,11 @@ import { User } from '../core/models';
 @Component({
   selector: 'app-avatar',
   standalone: true,
+  imports: [AsyncPipe, SecureMediaPipe],
   template: `
   <span class="avatar" [class.lg]="size() === 'lg'" [class.xl]="size() === 'xl'" [class.has-photo]="showPhoto()">
     @if (showPhoto()) {
-      <img [src]="user()!.photoUrl" [alt]="'Photo de ' + user()!.firstName" (error)="broken.set(true)">
+      <img [attr.src]="user()!.photoUrl | secureMedia | async" [alt]="'Photo de ' + user()!.firstName" (error)="broken.set(true)">
     } @else { {{ initials() }} }
   </span>`,
   host: { style: 'display:inline-flex' }

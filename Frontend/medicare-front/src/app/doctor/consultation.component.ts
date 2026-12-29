@@ -159,7 +159,7 @@ export class ConsultationComponent implements OnInit {
       concatMap(() => this.api.notify({
         recipientId: String(p.id), recipientEmail: p.email, type: 'OTHER', channel: 'IN_APP',
         subject: 'Compte rendu disponible',
-        message: `Dr ${this.me.lastName} a terminé votre consultation : compte rendu, ordonnance et facture sont disponibles.`
+        message: `Dr ${this.me.lastName} a terminé votre consultation : compte rendu et facture sont disponibles.`
       }).pipe(catchError(() => of(null)))),
       map(() => log('✓ Patient notifié (notification-service)'))
     ).subscribe({

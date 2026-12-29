@@ -13,6 +13,7 @@ public record InvoiceResponse(
         BigDecimal amount,
         LocalDate issueDate,
         InvoiceStatus status,
-        PaymentDto payment
+        PaymentDto payment,
+        boolean notificationQueued
 ) {
 }

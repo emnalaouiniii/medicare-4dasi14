@@ -23,4 +23,17 @@ Les messages rejetés après les tentatives vont dans la file suffixée par `.fa
 5. Redémarrer les deux conteneurs arrêtés. Vérifier Consumers = 2, Ready = 0, Unacked = 0 et une seule nouvelle notification dans l'interface patient. Vérifier aussi que la file .failed reste vide.
 6. Contrôler les deux instances UP de chaque service sur http://localhost:8761.
 
-Ce scénario concerne la création de rendez-vous. Les autres flux existants restent inchangés.
+## Trois autres flux
+
+| Action de test | File RabbitMQ |
+|---|---|
+| Créer une ordonnance | notifications.prescription.created.v1 |
+| Payer une facture impayée | notifications.payment.completed.v1 |
+| Délivrer un certificat demandé | notifications.certificate.issued.v1 |
+
+Pour chaque action, utiliser un patient fictif, puis regarder le compteur de publications
+de la file et les notifications du patient. Chaque file doit avoir deux consommateurs.
+Une file peut rester vide si le message est immédiatement consommé. Pour observer
+Ready, reprendre la démonstration précédente en suspendant les consommateurs.
+La création de facture seule et le refus de certificat ne déclenchent pas ces événements.
+Le compte rendu de consultation est une notification distincte de celle de l’ordonnance.

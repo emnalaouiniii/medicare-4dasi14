@@ -1,5 +1,6 @@
 package tn.esprit.medicare.prescription.service;
 
+import tn.esprit.medicare.prescription.messaging.PrescriptionEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.medicare.prescription.client.UserClient;
@@ -20,6 +21,11 @@ import java.util.List;
 @Service
 @Transactional
 public class PrescriptionService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+    @org.springframework.beans.factory.annotation.Value("${medicare.messaging.enabled:false}")
+    private boolean messagingEnabled;
+
 
     private final PrescriptionRepository repository;
     private final UserClient userClient;
@@ -42,7 +48,9 @@ public class PrescriptionService {
         mapper.update(p, r);
         p.setIssueDate(LocalDate.now());
         p.setStatus(PrescriptionStatus.ISSUED);
-        return mapper.toResponse(repository.save(p));
+        var saved = repository.save(p);
+        if (messagingEnabled) em.persist(new PrescriptionEvent(saved.getId(), saved.getPatientId()));
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)

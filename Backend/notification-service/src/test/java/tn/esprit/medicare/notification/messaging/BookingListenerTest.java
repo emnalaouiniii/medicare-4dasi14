@@ -33,4 +33,22 @@ class BookingListenerTest {
         assertThrows(IllegalArgumentException.class, () -> listener.receive(new Message("{}".getBytes())));
         verifyNoInteractions(repo);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "prescription.created.v1,PRESCRIPTION_CREATED",
+        "payment.completed.v1,PAYMENT_COMPLETED",
+        "certificate.issued.v1,CERTIFICATE_ISSUED"
+    })
+    void newEvents(String key, String type) throws Exception {
+        var repo = mock(NotificationRepository.class);
+        var mapper = new ObjectMapper();
+        var listener = new BookingListener(repo, mapper);
+        var id = java.util.UUID.randomUUID();
+        var message = new Message(mapper.writeValueAsBytes(new BookingListener.PatientEvent(id, 41, 8)));
+        message.getMessageProperties().setReceivedRoutingKey(key);
+        listener.receivePatientEvent(message);
+        verify(repo).insert(argThat((Notification n) -> n.getType().name().equals(type)
+                && n.getRecipientId().equals("8") && n.getId().equals(key + "-" + id)
+                && n.getMessage().contains("#41")));
+    }
 }

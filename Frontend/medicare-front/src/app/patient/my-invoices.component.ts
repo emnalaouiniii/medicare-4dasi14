@@ -74,9 +74,9 @@ export class InvoicesComponent implements OnInit {
 
   pay(i: Invoice, method: 'CARD' | 'CASH'): void {
     this.api.payInvoice(i.id, method).subscribe({
-      next: () => {
+      next: paid => {
         this.toast.ok(`Facture #${i.id} payée`);
-        this.api.notify({ recipientId: String(this.me.id), recipientEmail: this.me.email, type: 'PAYMENT_COMPLETED', channel: 'IN_APP',
+        if (!paid.notificationQueued) this.api.notify({ recipientId: String(this.me.id), recipientEmail: this.me.email, type: 'PAYMENT_COMPLETED', channel: 'IN_APP',
           subject: 'Paiement reçu', message: `Paiement de ${i.amount} DT reçu pour la facture #${i.id}.` }).subscribe({ error: () => {} });
         this.load();
       },

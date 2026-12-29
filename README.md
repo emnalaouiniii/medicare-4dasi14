@@ -1,6 +1,6 @@
 # MediCare – Plateforme distribuée de gestion de clinique
 
-**Projet AWD (Architecture Web Distribuée)** · Classe **4DAS-I14** · Groupe **gX**
+**Projet AWD (Architecture Web Distribuée)** · Classe **4DAS-I14**
 
 MediCare est une plateforme web basée sur une architecture microservices qui digitalise le parcours patient dans une clinique : prise de rendez-vous, gestion du planning des médecins, dossier médical, ordonnances, facturation et notifications.
 
@@ -39,69 +39,52 @@ MediCare centralise ces processus dans une plateforme unique, scalable et sécur
 |---|---|
 | Patient | Prend rendez-vous, consulte son dossier, ses ordonnances et ses factures |
 | Médecin | Gère son planning, consulte/complète les dossiers, rédige les ordonnances |
-| Pharmacien | Consulte et délivre les ordonnances |
-| Administrateur | Gère les utilisateurs, les médecins, les spécialités et la facturation |
 
-## Architecture
+## Architecture et écarts avec la validation 1
 
-```
-Frontend (Angular)
-       │
-   API Gateway (Spring Cloud Gateway) ── Keycloak (JWT, rôles)
-       │                              └─ Eureka + Config Server
-       │
- ┌─────┴──────────────────────────────────────────────┐
- │ Patient │ Doctor │ Appointment │ MedicalRecord │ Prescription │ Billing │
- └─────┬──────────────────────────────────────────────┘
-       │ confirmation de rendez-vous (Appointment)
-     RabbitMQ ──► Notification (microservice commun)
-```
+Le front appelle /api via Nginx et la Gateway. Les huit services ont chacun deux instances et une base logique dédiée. Les routes lb:// utilisent Eureka. La Gateway et les seize instances métier donnent 17 inscriptions. Les sept autres conteneurs sont le front, Eureka, Keycloak, RabbitMQ, MySQL, PostgreSQL et MongoDB.
 
-Le diagramme complet se trouve dans [`Documentation/Diagrams`](Documentation/Diagrams).
-
-## Microservices
-
-| Microservice | Responsabilité | Base de données | Responsable |
+| Service | Ports | Base | Rôle |
 |---|---|---|---|
-| `patient-service` | Profils et informations des patients | MySQL | Emna Laouini |
-| `doctor-service` | Médecins, spécialités, disponibilités / planning | MySQL | Dhouha Belhaj |
-| `appointment-service` | Prise, modification et annulation des rendez-vous | MySQL | Eslem Zen |
-| `medical-record-service` | Dossier médical : consultations, antécédents, documents | MongoDB | Sarra Akremi |
-| `prescription-service` | Ordonnances et médicaments | PostgreSQL | Hiba Dogui |
-| `billing-service` | Factures et paiements | PostgreSQL | Maram Ghazel |
-| `notification-service` (commun) | Emails / notifications déclenchés par événements | MongoDB | Toute l'équipe |
+| User | 8081, 8091 | MySQL | Profils et disponibilités |
+| Appointment | 8083, 8093 | MySQL | Réservations et historique |
+| Medical Record | 8084, 8094 | MongoDB | Dossiers et consultations |
+| Prescription | 8085, 8095 | PostgreSQL | Ordonnances |
+| Billing | 8086, 8096 | PostgreSQL | Factures et paiements |
+| Notification | 8087, 8097 | MongoDB | Notifications et modèles |
+| Form | 8088, 8098 | MySQL | Questionnaires |
+| Certificate | 8089, 8099 | MySQL | Demandes et certificats |
 
-### Services d'infrastructure (toute l'équipe)
+Les rôles patient et médecin partagent User pour centraliser les identités et le planning. Les questionnaires et certificats ont leurs propres services. RabbitMQ remplace Kafka pour les files de notifications. Les variables de Compose assurent la configuration, sans serveur Config séparé. Le fichier Compose unique reste à la racine pour permettre le lancement du dépôt en une commande.
 
-| Service | Rôle |
-|---|---|
-| `api-gateway` | Point d'entrée unique, routage, validation du JWT |
-| `eureka-server` | Découverte des services |
-| `config-server` | Configuration centralisée |
-| Keycloak | Authentification, autorisation (rôles PATIENT, DOCTOR, PHARMACIST, ADMIN) |
+[Architecture et séquences finales](Documentation/Diagrams/Validation-2.md) · [Support de soutenance](Documentation/Presentation/Validation-2.md) · [Protocole de validation](Documentation/Validation.md)
+
+## Comptes de test et accès
+
+Créer une fois deux comptes fictifs sur [Inscription](http://localhost:4200/signup). Par exemple patient.awd@example.test (patient) puis medecin.awd@example.test (médecin, spécialité Cardiologie, tarif 60). Choisir deux mots de passe privés et se déconnecter entre les deux inscriptions. Les comptes ne sont pas préchargés. Utiliser uniquement des données fictives.
+
+La Gateway vérifie le JWT du client medicare-app avec les clés publiques du realm medicare. Pour Swagger, appeler POST /api/auth/login dans user-service, copier le champ token et le coller sans préfixe dans Authorize. Relancer la connexion si le jeton expire. La protection par rôle se situe sur le port 5000. Les ports de diagnostic exposés sur 127.0.0.1 permettent encore un accès local direct. Cette configuration pédagogique ne suffit pas pour un déploiement clinique. La sélection du rôle à l’inscription et les droits d’accès à chaque dossier doivent être restreints avant toute utilisation réelle.
 
 ## Communications
 
-**Synchrones (REST / OpenFeign)**
-- `appointment-service` → `doctor-service` : vérifier la disponibilité d'un médecin
-- `appointment-service` → `patient-service` : vérifier l'existence du patient
-- `prescription-service` → `patient-service` : vérifier le patient
+Les services Appointment, Medical Record, Prescription, Billing, Form et Certificate interrogent USER-SERVICE avec OpenFeign. Une réservation attend notamment la confirmation du créneau. Appointment traite les erreurs distantes 404, 409 et 503.
 
 **Communication asynchrone avec RabbitMQ**
 
-En mode Docker, le flux de confirmation suit ce parcours.
+En mode Docker, quatre producteurs envoient des événements à Notification.
 
 | Producteur | Exchange | Clé de routage | File | Consommateur |
 |---|---|---|---|---|
 | appointment-service | medicare.events | appointment.confirmed.v1 | notifications.appointment.confirmed.v1 | notification-service |
+| prescription-service | medicare.events | prescription.created.v1 | notifications.prescription.created.v1 | notification-service |
+| billing-service | medicare.events | payment.completed.v1 | notifications.payment.completed.v1 | notification-service |
+| certificate-service | medicare.events | certificate.issued.v1 | notifications.certificate.issued.v1 | notification-service |
 
-Appointment enregistre un événement avec le rendez-vous dans la même transaction.
-BookingPublisher le publie en arrière-plan avec RabbitTemplate. BookingListener
-utilise `@RabbitListener` pour créer une notification dans MongoDB. Les deux
-instances de Notification en mode AWD se partagent la même file.
-
-Ce flux concerne uniquement la création de rendez-vous. Lorsque la messagerie
-est désactivée, le front conserve son appel REST de notification.
+Chaque producteur enregistre son événement dans sa base avec l’opération métier.
+Un traitement planifié le publie avec RabbitTemplate et attend la confirmation du broker.
+Les deux instances de Notification écoutent les quatre files avec @RabbitListener.
+L’identifiant d’événement protège contre les doublons lors des relivraisons.
+Les validations immédiates via OpenFeign restent synchrones.
 
 Voir [la démonstration RabbitMQ](Documentation/RabbitMQ.md).
 
@@ -115,29 +98,6 @@ Voir [la démonstration RabbitMQ](Documentation/RabbitMQ.md).
 - **DevOps** : Docker, Docker Compose, Git / GitHub
 - **Gestion de projet** : Jira (ou Trello)
 
-## Structure du dépôt
-
-```
-medicare-4dasi14-gX/
-├── Backend/
-│   ├── api-gateway/
-│   ├── eureka-server/
-│   ├── config-server/
-│   ├── patient-service/
-│   ├── doctor-service/
-│   ├── appointment-service/
-│   ├── medical-record-service/
-│   ├── prescription-service/
-│   ├── billing-service/
-│   └── notification-service/
-├── Frontend/
-├── Documentation/
-│   ├── Presentation/
-│   ├── Diagrams/
-│   └── Dossier-technique/
-└── README.md
-```
-
 ## Organisation Git
 
 - `main` : version stable (présentations, validations)
@@ -149,10 +109,12 @@ medicare-4dasi14-gX/
 
 | Membre | Microservice |
 |---|---|
-| Emna Laouini | patient-service |
-| Dhouha Belhaj | doctor-service |
+| Emna Laouini | user-service (profils patients) |
+| Dhouha Belhaj | user-service (médecins et planning) |
 | Eslem Zen | appointment-service |
 | Sarra Akremi | medical-record-service |
 | Hiba Dogui | prescription-service |
 | Maram Ghazel | billing-service |
-| Toute l'équipe | notification-service, gateway, eureka, config, Keycloak |
+| Toute l'équipe | notification-service, Gateway, Eureka, Keycloak et Docker |
+
+La répartition nominative de Form et Certificate reste à confirmer avec le groupe.
