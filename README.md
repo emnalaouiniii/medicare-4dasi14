@@ -117,4 +117,6 @@ Voir [la démonstration RabbitMQ](Documentation/RabbitMQ.md).
 | Maram Ghazel | billing-service |
 | Toute l'équipe | notification-service, Gateway, Eureka, Keycloak et Docker |
 
-La répartition nominative de Form et Certificate reste à confirmer avec le groupe.
+La répartition finale de User, Form et Certificate reste à confirmer avec le groupe.
+
+[Support de validation](Documentation/Presentation/MediCare-Validation-2.pptx) · [Guide de test](Documentation/Validation.md)

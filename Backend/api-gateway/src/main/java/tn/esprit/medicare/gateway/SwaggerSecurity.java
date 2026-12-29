@@ -61,8 +61,7 @@ public class SwaggerSecurity implements GlobalFilter, Ordered {
                     if (responses.has(code)) return;
                     if (code.equals("409") && entry.getKey().equals("get")) return;
                     var content = responses.putObject(code).put("description", description).putObject("content");
-                    String mime = path.getKey().startsWith("/api/appointments") ?
-                        "application/problem+json" : "application/json";
+                    String mime = "application/problem+json";
                     content.putObject(mime).putObject("schema").put("$ref","#/components/schemas/ApiError");
                 });
             }));

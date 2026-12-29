@@ -61,3 +61,13 @@ Le test porte sur une opération à rôle restreint et une lecture par service. 
 ## Livraison
 
 Le workflow GitHub Actions compile le projet et lance les tests à chaque push ou pull request. Contrôler son résultat sur GitHub avant de publier la version. Vérifier que main contient les fichiers de validation et que le tag v2.0 vise ce commit. Sur Blackboard, fournir le lien du dépôt, le tag, le support et les responsabilités réelles de l’équipe. Les contributions historiques et les réponses individuelles restent à présenter par leurs auteurs.
+
+## Tests du groupe
+
+Depuis la racine, lancer `docker compose up -d --build`. Vérifier les 24 conteneurs avec `docker compose ps -a`, puis les 17 instances sur http://localhost:8761. Le nombre de services configurés ne garantit pas leur démarrage.
+
+Avec un compte patient et un compte médecin, lancer `python scripts/validation_securite.py`. Pour chaque service, le script vérifie une route protégée sans jeton (401), avec le mauvais rôle (403) et avec le bon rôle. Un POST sans corps doit échouer en validation (400). Une lecture autorisée doit réussir (200).
+
+Dans GitHub Actions, consulter le résultat du job **integration**. Sur le runner isolé, il crée deux comptes de test, réserve un créneau, vérifie les notifications de réservation, ordonnance, paiement et certificat, puis simule la perte et le retour de la deuxième instance Appointment. Les notifications sont contrôlées via leur API. Pour observer la file directement, utiliser RabbitMQ Management sur http://localhost:15672.
+
+Ne pas lancer la création de données de démonstration sur une base partagée. Une facture payée reste enregistrée. Un résultat Maven positif ne prouve pas que les tests d’intégration Docker ont réussi.

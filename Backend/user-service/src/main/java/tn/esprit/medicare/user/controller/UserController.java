@@ -1,5 +1,7 @@
 package tn.esprit.medicare.user.controller;
 
+import tn.esprit.medicare.user.service.AuthService;
+import tn.esprit.medicare.user.exception.ProfileAccessDenied;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,10 +30,16 @@ import java.util.List;
 @Tag(name = "Utilisateurs", description = "Patients et médecins (création : POST /api/auth/signup)")
 public class UserController {
 
+    private final AuthService authService;
     private final UserService userService;
+
+    private void requireOwner(String authorization, Long id) {
+        if (!id.equals(authService.me(authorization).id())) throw new ProfileAccessDenied();
+    }
     private final AvailabilityService availabilityService;
 
-    public UserController(UserService userService, AvailabilityService availabilityService) {
+    public UserController(AuthService authService, UserService userService, AvailabilityService availabilityService) {
+        this.authService = authService;
         this.userService = userService;
         this.availabilityService = availabilityService;
     }
@@ -58,14 +66,18 @@ public class UserController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier un profil", description = "200, 400, 404")
-    public UserResponse update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+    public UserResponse update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request,
+            @RequestHeader("Authorization") String authorization) {
+        requireOwner(authorization, id);
         return userService.update(id, request);
     }
 
     @PutMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Ajouter / changer la photo de profil",
             description = "multipart/form-data, champ 'file' : JPEG, PNG ou WebP, 2 Mo max. 200, 400, 404")
-    public UserResponse setPhoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+    public UserResponse setPhoto(@PathVariable Long id, @RequestParam("file") MultipartFile file,
+            @RequestHeader("Authorization") String authorization) {
+        requireOwner(authorization, id);
         return userService.setPhoto(id, file);
     }
 
@@ -81,14 +93,18 @@ public class UserController {
 
     @DeleteMapping("/{id}/photo")
     @Operation(summary = "Supprimer la photo de profil", description = "200, 404")
-    public UserResponse deletePhoto(@PathVariable Long id) {
+    public UserResponse deletePhoto(@PathVariable Long id,
+            @RequestHeader("Authorization") String authorization) {
+        requireOwner(authorization, id);
         return userService.deletePhoto(id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un utilisateur (et ses créneaux s'il est médecin)", description = "204, 404")
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable Long id,
+            @RequestHeader("Authorization") String authorization) {
+        requireOwner(authorization, id);
         userService.delete(id);
     }
 

@@ -63,7 +63,7 @@ public class GatewaySecurity {
                     "/api/certificates/requests/*/reject", "/api/prescriptions/*/dispense").hasRole("DOCTOR")
                 .pathMatchers(PUT, "/api/forms/patient/**").hasRole("PATIENT")
                 .pathMatchers(PUT, "/api/forms/doctor/**", "/api/prescriptions/**",
-                    "/api/invoices/**", "/api/medical-records/**", "/api/appointments/**").hasRole("DOCTOR")
+                    "/api/notifications/*", "/api/invoices/**", "/api/medical-records/**", "/api/appointments/**").hasRole("DOCTOR")
                 .pathMatchers(DELETE, "/api/certificates/requests/**","/api/forms/patient/**").hasRole("PATIENT")
                 .pathMatchers(DELETE, "/api/availabilities/**", "/api/appointments/**",
                     "/api/prescriptions/**", "/api/invoices/**", "/api/medical-records/consultations/**",
@@ -74,7 +74,7 @@ public class GatewaySecurity {
                     "/api/medical-records/*/images").hasAnyRole("PATIENT","DOCTOR")
                 .pathMatchers(PATCH, "/api/appointments/*/cancel", "/api/notifications/*/read").hasAnyRole("PATIENT","DOCTOR")
                 .pathMatchers(PUT, "/api/users/*", "/api/users/*/photo").hasAnyRole("PATIENT","DOCTOR")
-                .pathMatchers(DELETE, "/api/users/*/photo", "/api/medical-records/*/images/*",
+                .pathMatchers(DELETE, "/api/users/*", "/api/users/*/photo", "/api/medical-records/*/images/*",
                     "/api/notifications/*").hasAnyRole("PATIENT","DOCTOR")
                 .anyExchange().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwt -> Mono.just(authentication(jwt)))))

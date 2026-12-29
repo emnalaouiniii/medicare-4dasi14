@@ -31,3 +31,22 @@ jobs:
         run: |
           python -m json.tool Documentation/MediCare.postman_collection.json >/dev/null
           python -m json.tool Documentation/medicare-realm.json >/dev/null
+  integration:
+    needs: validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE_PARALLEL_LIMIT: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Démarrage de la pile locale sur le runner
+        run: |
+          docker compose up -d --build
+          docker compose ps -a
+      - name: Rôles, opérations métier, files et perte d'une instance
+        run: python3 -B scripts/validation_metier.py --creer-demo --ci-isolee
+      - name: État final et arrêt sur le runner
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose down
