@@ -161,7 +161,7 @@ export class ConsultationComponent implements OnInit {
         subject: 'Compte rendu disponible',
         message: `Dr ${this.me.lastName} a terminé votre consultation : compte rendu et facture sont disponibles.`
       }).pipe(catchError(() => of(null)))),
-      map(() => log('✓ Patient notifié (notification-service)'))
+      map(notification => log(notification ? '✓ Compte rendu notifié' : 'Compte rendu enregistré. Notification directe indisponible.'))
     ).subscribe({
       next: () => { this.done.set(true); this.saving.set(false); this.toast.ok('Consultation terminée'); },
       error: e => { log('✗ ' + errorMessage(e)); this.saving.set(false); }
