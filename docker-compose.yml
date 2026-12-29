@@ -6,7 +6,8 @@ services:
     environment:
       KEYCLOAK_URL: http://keycloak:8080
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=api-gateway:5000
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=api-gateway:5000
         -Dserver.port=5000 -Deureka.instance.status-page-url=http://localhost:5000/actuator/health
         -Deureka.client.registry-fetch-interval-seconds=5 -Dspring.cloud.gateway.globalcors.cors-configurations.[/**].allowedOrigins=http://localhost:4200
     image: medicare/api-gateway
@@ -48,6 +49,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5000 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   appointment-2:
     pull_policy: never
     restart: on-failure
@@ -57,7 +64,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8093
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8093
         -Dserver.port=8093 -Deureka.instance.status-page-url=http://localhost:8093/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MEDICARE_MESSAGING_ENABLED: "true"
@@ -74,6 +82,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8093:8093"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8093 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   appointment-service:
     restart: on-failure
     container_name: awd-appointment-service
@@ -82,7 +96,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8083
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=appointment-service:8083
         -Dserver.port=8083 -Deureka.instance.status-page-url=http://localhost:8083/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MEDICARE_MESSAGING_ENABLED: "true"
@@ -102,6 +117,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8083:8083"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   billing-2:
     pull_policy: never
     restart: on-failure
@@ -114,7 +135,8 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8096
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8096
         -Dserver.port=8096 -Deureka.instance.status-page-url=http://localhost:8096/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/billing-service
@@ -125,6 +147,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8096:8096"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8096 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   billing-service:
     restart: on-failure
     container_name: awd-billing-service
@@ -136,7 +164,8 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8086
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=billing-service:8086
         -Dserver.port=8086 -Deureka.instance.status-page-url=http://localhost:8086/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/billing-service
@@ -152,6 +181,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8086:8086"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8086 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   certificate-2:
     pull_policy: never
     restart: on-failure
@@ -165,7 +200,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8099
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8099
         -Dserver.port=8099 -Deureka.instance.status-page-url=http://localhost:8099/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/certificate-service
@@ -176,6 +212,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8099:8099"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8099 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   certificate-service:
     restart: on-failure
     container_name: awd-certificate-service
@@ -188,7 +230,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8089
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=certificate-service:8089
         -Dserver.port=8089 -Deureka.instance.status-page-url=http://localhost:8089/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/certificate-service
@@ -204,6 +247,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8089:8089"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8089 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   eureka-server:
     healthcheck:
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8761"]
@@ -235,7 +284,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8098
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8098
         -Dserver.port=8098 -Deureka.instance.status-page-url=http://localhost:8098/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/form-service
@@ -244,6 +294,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8098:8098"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8098 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   form-service:
     restart: on-failure
     container_name: awd-form-service
@@ -252,7 +308,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8088
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=form-service:8088
         -Dserver.port=8088 -Deureka.instance.status-page-url=http://localhost:8088/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/form-service
@@ -266,6 +323,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8088:8088"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8088 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   frontend:
     restart: on-failure
     container_name: awd-frontend
@@ -278,6 +341,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:4200:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   keycloak:
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/medicare HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
@@ -317,7 +386,8 @@ services:
     container_name: awd-medical-record-2
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8094
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8094
         -Dserver.port=8094 -Deureka.instance.status-page-url=http://localhost:8094/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MONGO_URI: mongodb://mongo:27017/medicare_record_db
@@ -327,12 +397,19 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8094:8094"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8094 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   medical-record-service:
     restart: on-failure
     container_name: awd-medical-record-service
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8084
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=medical-record-service:8084
         -Dserver.port=8084 -Deureka.instance.status-page-url=http://localhost:8084/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MONGO_URI: mongodb://mongo:27017/medicare_record_db
@@ -347,6 +424,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8084:8084"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   mongo:
     container_name: awd-mongo
     image: mongo:7
@@ -392,7 +475,8 @@ services:
     container_name: awd-notification-2
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8097
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8097
         -Dserver.port=8097 -Deureka.instance.status-page-url=http://localhost:8097/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MEDICARE_MESSAGING_ENABLED: "true"
@@ -406,12 +490,19 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8097:8097"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8097 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   notification-service:
     restart: on-failure
     container_name: awd-notification-service
     environment:
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8087
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=notification-service:8087
         -Dserver.port=8087 -Deureka.instance.status-page-url=http://localhost:8087/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       MEDICARE_MESSAGING_ENABLED: "true"
@@ -432,6 +523,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8087:8087"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8087 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   postgres:
     container_name: awd-postgres
     environment:
@@ -467,7 +564,8 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8095
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8095
         -Dserver.port=8095 -Deureka.instance.status-page-url=http://localhost:8095/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/prescription-service
@@ -478,6 +576,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8095:8095"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   prescription-service:
     restart: on-failure
     container_name: awd-prescription-service
@@ -489,7 +593,8 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8085
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=prescription-service:8085
         -Dserver.port=8085 -Deureka.instance.status-page-url=http://localhost:8085/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
     image: medicare/prescription-service
@@ -505,6 +610,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8085:8085"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8085 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   rabbitmq:
     environment:
       RABBITMQ_DEFAULT_PASS: ${AWD_RABBIT_PASSWORD:-medicare-local-demo}
@@ -536,7 +647,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8091
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8091
         -Dserver.port=8091 -Deureka.instance.status-page-url=http://localhost:8091/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       KEYCLOAK_URL: http://keycloak:8080
@@ -546,6 +658,12 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8091:8091"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8091 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
   user-service:
     restart: on-failure
     container_name: awd-user-service
@@ -554,7 +672,8 @@ services:
       DB_PASSWORD: root
       DB_PORT: "3306"
       EUREKA_URL: http://eureka-server:8761/eureka/
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8081
+      JAVA_TOOL_OPTIONS: -Deureka.instance.lease-renewal-interval-in-seconds=5 -Deureka.instance.lease-expiration-duration-in-seconds=20
+        -Dspring.cloud.loadbalancer.cache.enabled=false -Xmx256m -XX:ActiveProcessorCount=2 -Deureka.instance.instance-id=user-service:8081
         -Dserver.port=8081 -Deureka.instance.status-page-url=http://localhost:8081/swagger-ui/index.html
         -Deureka.client.registry-fetch-interval-seconds=5
       KEYCLOAK_URL: http://keycloak:8080
@@ -571,6 +690,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8081:8081"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && read -r proto code rest <&3 && (( code == 200 ))"]
+      start_period: 120s
+      interval: 15s
+      timeout: 8s
+      retries: 5
 networks:
   default:
     name: medicare-awd_default

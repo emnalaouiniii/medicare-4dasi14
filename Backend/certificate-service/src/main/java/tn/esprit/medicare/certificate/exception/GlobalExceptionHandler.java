@@ -95,6 +95,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.SERVICE_UNAVAILABLE, "Base de données indisponible, réessayez plus tard", req, null);
     }
 
+    @ExceptionHandler(tn.esprit.medicare.certificate.service.CertificateService.RequestForbidden.class)
+    public ResponseEntity<ProblemDetail> forbidden(HttpServletRequest req) {
+        return build(HttpStatus.FORBIDDEN, "Cette demande ne vous appartient pas", req, null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> other(Exception ex, HttpServletRequest req) {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne du serveur", req, null);

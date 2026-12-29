@@ -17,7 +17,7 @@ docker compose up -d --build
 
 On peut aussi double-cliquer sur **Lancer-Docker.cmd** à la racine. Le chemin du dépôt est libre. Fermer la version Windows de MediCare si elle occupe les mêmes ports. Le premier lancement télécharge les images et dépendances. Aucun lancement séparé de XAMPP, Java ou Node n’est nécessaire.
 
-Le seul fichier est `docker-compose.yml` à la racine. La commande `docker compose up -d --build` lance les 24 conteneurs. Le démarrage se poursuit en arrière-plan. Contrôler avec `docker compose ps -a` puis vérifier les 17 instances UP dans Eureka. Pour arrêter sans supprimer les volumes, utiliser `docker compose down`.
+Le fichier unique `docker-compose.yml` est à la racine pour réunir les contextes de construction Backend et Frontend dans une seule commande. La commande `docker compose up -d --build` lance les 24 conteneurs. Le démarrage se poursuit en arrière-plan. Contrôler avec `docker compose ps -a` puis vérifier les 17 instances UP dans Eureka. Pour arrêter sans supprimer les volumes, utiliser `docker compose down`.
 
 - [Application](http://localhost:4200/) · [Eureka](http://localhost:8761/) · [Swagger des 8 services](http://localhost:5000/swagger-ui.html)
 - [Keycloak](http://localhost:8180/) · [RabbitMQ](http://localhost:15672/) · [Démo de réservation](Documentation/RabbitMQ.md)
@@ -120,3 +120,9 @@ Voir [la démonstration RabbitMQ](Documentation/RabbitMQ.md).
 La répartition finale de User, Form et Certificate reste à confirmer avec le groupe.
 
 [Support de validation](Documentation/Presentation/MediCare-Validation-2.pptx) · [Guide de test](Documentation/Validation.md)
+
+## Vérifications de la validation finale
+
+- Depuis la racine, `docker compose up -d --build --wait --wait-timeout 540` attend les contrôles de santé des 24 conteneurs. Sur la Gateway et les 16 instances métier, Docker vérifie HTTP 200 sur `/actuator/health`. Le serveur web est contrôlé sur sa page d’accueil.
+- Dans Swagger, choisir une définition et remplacer les identifiants d’exemple par ceux de la base active. Pour modifier une demande de certificat en attente, le patient propriétaire envoie `PUT /api/certificates/requests/{id}` avec `{"type":"PRESENCE","reason":"Justificatif de présence"}`. Une demande déjà traitée renvoie 409.
+- Consulter [les essais de panne](Documentation/Validation.md) et [la CI](https://github.com/emnalaouiniii/medicare-4dasi14/actions). Le job de validation compile et teste le code. Le job d’intégration utilise des données fictives sur un runner éphémère.

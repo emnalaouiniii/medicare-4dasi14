@@ -7,13 +7,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
@@ -38,10 +38,10 @@ jobs:
     env:
       COMPOSE_PARALLEL_LIMIT: '2'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Démarrage de la pile locale sur le runner
         run: |
-          docker compose up -d --build
+          docker compose up -d --build --wait --wait-timeout 540
           docker compose ps -a
       - name: Rôles, opérations métier, files et perte d'une instance
         run: python3 -B scripts/validation_metier.py --creer-demo --ci-isolee

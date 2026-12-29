@@ -71,3 +71,14 @@ Avec un compte patient et un compte médecin, lancer `python scripts/validation_
 Dans GitHub Actions, consulter le résultat du job **integration**. Sur le runner isolé, il crée deux comptes de test, réserve un créneau, vérifie les notifications de réservation, ordonnance, paiement et certificat, puis simule la perte et le retour de la deuxième instance Appointment. Les notifications sont contrôlées via leur API. Pour observer la file directement, utiliser RabbitMQ Management sur http://localhost:15672.
 
 Ne pas lancer la création de données de démonstration sur une base partagée. Une facture payée reste enregistrée. Un résultat Maven positif ne prouve pas que les tests d’intégration Docker ont réussi.
+
+## Vérifier la reprise après panne
+
+Ces essais coupent temporairement des services. Utiliser une installation de démonstration. Conserver le jeton du patient avant de couper User.
+
+1. Exécuter `docker compose stop appointment-2`. Répéter GET /api/appointments via la Gateway avec le jeton patient. Vérifier le maintien du service sur 8083 et la disparition de 8093 dans Eureka. Relancer avec `docker compose start appointment-2`. La Gateway peut retenter une lecture GET une fois. Elle ne rejoue pas automatiquement les écritures.
+2. Choisir un identifiant de créneau inexistant et un patient et un médecin de test valides. POST /api/appointments doit répondre 404. Exécuter `docker compose stop user-service user-2`, renvoyer la même requête et vérifier le 503. Exécuter `docker compose start user-service user-2`. Après réinscription et rafraîchissement du cache, le créneau absent doit à nouveau donner 404.
+3. Exécuter `docker compose stop notification-service notification-2`. Depuis le front, réserver, terminer une consultation avec ordonnance, régler la facture fictive en espèces et délivrer un certificat. Les quatre files métier doivent gagner un message chacune. Relancer avec `docker compose start notification-service notification-2`. Vérifier les quatre accusés de réception, les quatre notifications du patient et les files d’erreur vides.
+4. Après chaque reprise, attendre 17 instances UP. Si le test est interrompu, relancer les services stoppés avant de poursuivre. Ne pas effacer les volumes.
+
+La CI automatise la perte d’Appointment et l’indisponibilité de User. Le scénario frontal avec les deux consommateurs arrêtés est une démonstration séparée.

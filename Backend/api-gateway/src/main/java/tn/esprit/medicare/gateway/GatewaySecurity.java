@@ -61,12 +61,12 @@ public class GatewaySecurity {
                     "/api/forms/patient", "/api/certificates/requests").hasRole("PATIENT")
                 .pathMatchers(PATCH, "/api/appointments/*/complete", "/api/invoices/*/cancel",
                     "/api/certificates/requests/*/reject", "/api/prescriptions/*/dispense").hasRole("DOCTOR")
-                .pathMatchers(PUT, "/api/forms/patient/**").hasRole("PATIENT")
+                .pathMatchers(PUT, "/api/forms/patient/**", "/api/certificates/requests/*").hasRole("PATIENT")
                 .pathMatchers(PUT, "/api/forms/doctor/**", "/api/prescriptions/**",
                     "/api/notifications/*", "/api/invoices/**", "/api/medical-records/**", "/api/appointments/**").hasRole("DOCTOR")
                 .pathMatchers(DELETE, "/api/certificates/requests/**","/api/forms/patient/**").hasRole("PATIENT")
                 .pathMatchers(DELETE, "/api/availabilities/**", "/api/appointments/**",
-                    "/api/prescriptions/**", "/api/invoices/**", "/api/medical-records/consultations/**",
+                    "/api/prescriptions/**", "/api/invoices/**", "/api/medical-records/consultations/**", "/api/medical-records/*",
                     "/api/forms/doctor/**", "/api/certificates/**").hasRole("DOCTOR")
                 .pathMatchers("/api/availabilities/*/book","/api/availabilities/*/release").denyAll()
                 .pathMatchers(GET, "/api/**").hasAnyRole("PATIENT","DOCTOR")

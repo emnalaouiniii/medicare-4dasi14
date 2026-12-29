@@ -42,6 +42,7 @@ public class SwaggerSecurity implements GlobalFilter, Ordered {
         components.withObject("/securitySchemes").putObject("Keycloak")
             .put("type","http").put("scheme","bearer").put("bearerFormat","JWT")
             .put("description","Access token from POST /api/auth/login");
+        OpenApiExamples.apply(components.withObject("/schemas"));
         var schema = components.withObject("/schemas").putObject("ApiError").put("type","object")
             .putObject("properties");
         schema.putObject("status").put("type","integer");

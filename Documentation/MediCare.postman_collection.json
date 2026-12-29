@@ -987,6 +987,34 @@
               }
             }
           ]
+        },
+        {
+          "name": "Modification sans jeton",
+          "request": {
+            "method": "PUT",
+            "url": "{{gateway}}/api/certificates/requests/1",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\":\"PRESENCE\",\"reason\":\"Justificatif AWD\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

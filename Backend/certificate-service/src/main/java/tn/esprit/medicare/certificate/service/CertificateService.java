@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.medicare.certificate.client.UserClient;
 import tn.esprit.medicare.certificate.dto.CertificateRequestCreate;
+import tn.esprit.medicare.certificate.dto.CertificateRequestUpdate;
 import tn.esprit.medicare.certificate.dto.IssueCertificateRequest;
 import tn.esprit.medicare.certificate.entity.Certificate;
 import tn.esprit.medicare.certificate.entity.CertificateRequest;
@@ -77,6 +78,19 @@ public class CertificateService {
     }
 
     /** Le médecin délivre le certificat : la demande passe à APPROVED. */
+    public CertificateRequest updateRequest(Long id, String authorization, CertificateRequestUpdate update) {
+        var patient = userClient.current(authorization);
+        var request = findPending(id);
+        if (!"PATIENT".equals(patient.role()) || !request.getPatientId().equals(patient.id())) {
+            throw new RequestForbidden();
+        }
+        request.setType(update.type());
+        request.setReason(update.reason().trim());
+        return requests.save(request);
+    }
+
+    public static class RequestForbidden extends RuntimeException {}
+
     public Certificate issue(Long requestId, IssueCertificateRequest r) {
         CertificateRequest req = findPending(requestId);
         int days = r.restDays() == null ? 0 : r.restDays();
@@ -153,7 +167,8 @@ public class CertificateService {
     }
 
     private CertificateRequest findPending(Long id) {
-        CertificateRequest req = findRequest(id);
+        CertificateRequest req = requests.lockById(id).orElseThrow(
+            () -> new ResourceNotFoundException("Demande introuvable : " + id));
         if (req.getStatus() != RequestStatus.PENDING) {
             throw new ConflictException("Cette demande a déjà été traitée (" + req.getStatus() + ")");
         }

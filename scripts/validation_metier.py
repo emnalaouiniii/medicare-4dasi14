@@ -23,7 +23,7 @@ def wait_for_registry(count):
             online = {x["instanceId"] for app in apps for x in app["instance"] if x["status"]=="UP"}
             if len(online)==count and "appointment-service:8083" in online and (
                 ("appointment-service:8093" in online)==(count==17)):
-                time.sleep(40)  # Laisser la Gateway actualiser son cache Eureka.
+                time.sleep(12)  # Deux cycles de rafraîchissement du registre.
                 return
         except (OSError, KeyError, ValueError):
             pass
@@ -44,10 +44,32 @@ def check_failover(port, patient):
         subprocess.run(["docker","compose","start","appointment-2"],check=True)
     wait_for_registry(17)
 
+def check_user_outage(port, patient, booking):
+    check(os.getenv("GITHUB_ACTIONS") == "true", "Réservé à la CI isolée")
+    # Ce créneau n'existe pas dans la base éphémère du runner.
+    invalid = dict(booking, availabilityId=2147483646)
+    def probe():
+        return call(port, "POST", "/appointments", patient, invalid)[0]
+    check(probe() == 404, "Le créneau de contrôle doit être absent")
+    try:
+        subprocess.run(["docker", "compose", "stop", "user-service", "user-2"], check=True)
+        check(probe() == 503, "Appointment doit signaler la panne de User avec HTTP 503")
+    finally:
+        subprocess.run(["docker", "compose", "start", "user-service", "user-2"], check=True)
+    wait_for_registry(17)
+    for _ in range(24):
+        if probe() == 404:
+            return
+        time.sleep(5)
+    raise RuntimeError("Pas de reprise des appels Feign vers User")
+
 def run(port, new_accounts, isolated):
     def api(method, path, token=None, data=None, expected=(200,201,204)):
         status, raw = call(port, method, path, token, data)
         print(method, path.split("?")[0], status, flush=True)
+        if status not in expected and isolated:
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+                report.write(f"Échec de {method} {path.split('?')[0]} — HTTP {status}, attendu {expected}\n")
         check(status in expected, f"{method} {path} : HTTP {status}")
         return json.loads(raw) if raw else {}
 
@@ -89,8 +111,15 @@ def run(port, new_accounts, isolated):
     api("POST",bill+"/pay",pat,dict(method="CASH"))
     api("DELETE",bill,doc,expected=(409,))
     req = api("POST","/certificates/requests",pat,dict(**context,type="PRESENCE",reason="Demo AWD"))
+    cert_path = "/certificates/requests/" + str(req["id"])
+    edit = dict(type="PRESENCE", reason="Justificatif AWD")
+    if isolated:
+        api("PUT",cert_path,doc,edit,(403,))
+        check(api("PUT",cert_path,pat,edit)["reason"] == edit["reason"], "Motif non modifié")
     cert = api("POST","/certificates/requests/"+str(req["id"])+"/issue",doc,
                dict(content="TEST AWD sans valeur medicale",restDays=0))
+    if isolated:
+        api("PUT",cert_path,pat,edit,(409,))
     wanted = {"APPOINTMENT_CONFIRMED","PRESCRIPTION_CREATED","PAYMENT_COMPLETED","CERTIFICATE_ISSUED"}
     for _ in range(30):
         notices = api("GET","/notifications?recipientId="+str(pid),pat)
@@ -102,6 +131,7 @@ def run(port, new_accounts, isolated):
         print(kind,"OK")
     if isolated:
         check_failover(port,pat)
+        check_user_outage(port,pat,booking)
         # Écritures supplémentaires uniquement sur des objets créés par ce test.
         for base, item, token, body in [
             ("/forms/patient/",q,pat,form),

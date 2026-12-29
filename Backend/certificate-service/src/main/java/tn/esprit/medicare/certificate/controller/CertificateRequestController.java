@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.medicare.certificate.dto.CertificateRequestCreate;
+import tn.esprit.medicare.certificate.dto.CertificateRequestUpdate;
 import tn.esprit.medicare.certificate.dto.IssueCertificateRequest;
 import tn.esprit.medicare.certificate.dto.RejectRequest;
 import tn.esprit.medicare.certificate.entity.Certificate;
@@ -45,6 +46,14 @@ public class CertificateRequestController {
     @Operation(summary = "Détails d'une demande", description = "200, 404")
     public CertificateRequest getById(@PathVariable Long id) {
         return service.getRequest(id);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Modifier le type et le motif de sa demande en attente")
+    public CertificateRequest update(@PathVariable Long id,
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody CertificateRequestUpdate request) {
+        return service.updateRequest(id, authorization, request);
     }
 
     @PostMapping("/{id}/issue")
