@@ -7,11 +7,8 @@ import {
   Invoice, MedicalRecord, PatientQuestionnaire, Prescription, Role, Slot, User
 } from './models';
 
-/**
- * Tous les appels HTTP passent par la gateway (chemin relatif /api).
- * - En Docker : nginx redirige /api vers api-gateway:5000.
- * - En développement (ng serve) : proxy.conf.json redirige /api vers localhost:5000.
- */
+// authInterceptor dirige les chemins /api/ vers la Gateway sur localhost:5000
+// depuis localhost:4200. Les autres déploiements conservent le proxy de même origine.
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);

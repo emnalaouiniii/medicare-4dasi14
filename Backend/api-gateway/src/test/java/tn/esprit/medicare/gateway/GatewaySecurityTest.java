@@ -40,6 +40,28 @@ class GatewaySecurityTest {
         @RequestMapping("/api/**") String endpoint() { return "ok"; }
     }
 
+    @org.junit.jupiter.api.Test
+    void angularCanCallGatewayAndReadAuthenticationErrors() {
+        try (var ctx = new AnnotationConfigApplicationContext(Config.class)) {
+            var client = WebTestClient.bindToApplicationContext(ctx).build();
+            String origin = "http://localhost:4200";
+            String path = "http://localhost:5000/api/forms/patient?doctorId=9";
+            client.options().uri(path).header("Origin", origin)
+                    .header("Access-Control-Request-Method", "GET")
+                    .header("Access-Control-Request-Headers", "authorization")
+                    .exchange().expectStatus().isOk()
+                    .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+            client.get().uri(path).header("Origin", origin).exchange().expectStatus().isUnauthorized()
+                    .expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+            client.get().uri(path).header("Origin", origin).headers(h -> h.setBearerAuth("DOCTOR"))
+                    .exchange().expectStatus().isOk().expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+            client.post().uri("http://localhost:5000/api/appointments").header("Origin", origin).headers(h -> h.setBearerAuth("DOCTOR"))
+                    .exchange().expectStatus().isForbidden().expectHeader().valueEquals("Access-Control-Allow-Origin", origin);
+            client.options().uri(path).header("Origin", "https://example.invalid")
+                    .header("Access-Control-Request-Method", "GET").exchange().expectStatus().isForbidden();
+        }
+    }
+
     static Stream<String> routes() {
         return Stream.of("PUT DOCTOR availabilities/1", "POST DOCTOR appointments/types",
             "GET DOCTOR invoices/rates/1", "DELETE DOCTOR certificates/templates/1",

@@ -9,7 +9,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.token();
-  const request = token && req.url.startsWith('/api/') && !['/api/auth/login', '/api/auth/signup'].includes(req.url) ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+  const api = req.url.startsWith('/api/');
+  const gateway = window.location.origin === 'http://localhost:4200' ? 'http://localhost:5000' : '';
+  const secured = token && !['/api/auth/login', '/api/auth/signup'].includes(req.url);
+  const request = api ? req.clone({
+    url: gateway + req.url,
+    setHeaders: secured ? { Authorization: `Bearer ${token}` } : {}
+  }) : req;
   return next(request).pipe(
     catchError((err: HttpErrorResponse) => {
       if (err.status === 401 && !req.url.includes('/api/auth/login')) {
