@@ -53,6 +53,9 @@ public class GatewaySecurity {
                 .pathMatchers(POST, "/api/auth/login", "/api/auth/signup").permitAll()
                 .pathMatchers(GET, "/actuator/health", "/swagger-ui.html", "/swagger-ui/**",
                     "/webjars/**", "/v3/api-docs/**", "/*-service/v3/api-docs").permitAll()
+                .pathMatchers("/api/appointments/types/**", "/api/invoices/rates/**",
+                    "/api/certificates/templates/**", "/api/prescriptions/*/items/**").hasRole("DOCTOR")
+                .pathMatchers(PUT, "/api/availabilities/*").hasRole("DOCTOR")
                 .pathMatchers("/api/notification-templates/**").hasRole("DOCTOR")
                 .pathMatchers(POST, "/api/users/*/availabilities", "/api/prescriptions",
                     "/api/invoices", "/api/forms/doctor", "/api/certificates/requests/*/issue",

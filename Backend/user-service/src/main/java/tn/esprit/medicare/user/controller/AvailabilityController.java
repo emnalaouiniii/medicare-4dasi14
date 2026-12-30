@@ -5,6 +5,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.medicare.user.dto.AvailabilityResponse;
+import tn.esprit.medicare.user.dto.AvailabilityRequest;
+import tn.esprit.medicare.user.service.AuthService;
+import jakarta.validation.Valid;
 import tn.esprit.medicare.user.service.AvailabilityService;
 
 @RestController
@@ -14,8 +17,19 @@ public class AvailabilityController {
 
     private final AvailabilityService service;
 
-    public AvailabilityController(AvailabilityService service) {
+    private final AuthService auth;
+
+    public AvailabilityController(AvailabilityService service, AuthService auth) {
+        this.auth = auth;
         this.service = service;
+    }
+
+    @PutMapping("/{slotId}")
+    @Operation(summary = "Modifier mon créneau libre", description = "Médecin propriétaire. 409 si réservé ou en chevauchement.")
+    public AvailabilityResponse update(@PathVariable Long slotId,
+            @io.swagger.v3.oas.annotations.Parameter(hidden = true) @RequestHeader("Authorization") String token,
+            @Valid @RequestBody AvailabilityRequest request) {
+        return service.update(slotId, auth.me(token).id(), request);
     }
 
     @GetMapping("/{slotId}")

@@ -32,6 +32,27 @@ public class AvailabilityService {
         this.mapper = mapper;
     }
 
+    public AvailabilityResponse update(Long slotId, Long doctorId, AvailabilityRequest r) {
+        Availability slot = findOrThrow(slotId);
+        if (!doctorId.equals(slot.getDoctor().getId())) {
+            throw new tn.esprit.medicare.user.exception.ProfileAccessDenied();
+        }
+        if (slot.getStatus() != SlotStatus.FREE) {
+            throw new ConflictException("Impossible de modifier un créneau réservé");
+        }
+        if (!r.endTime().isAfter(r.startTime())) {
+            throw new BadRequestException("L'heure de fin doit être après l'heure de début");
+        }
+        boolean overlaps = repository.findByDoctorIdAndDateOrderByStartTimeAsc(doctorId, r.date())
+                .stream().anyMatch(other -> !slotId.equals(other.getId())
+                        && other.getStartTime().isBefore(r.endTime()) && other.getEndTime().isAfter(r.startTime()));
+        if (overlaps) throw new ConflictException("Chevauchement avec un autre créneau");
+        slot.setDate(r.date());
+        slot.setStartTime(r.startTime());
+        slot.setEndTime(r.endTime());
+        return mapper.toResponse(repository.saveAndFlush(slot));
+    }
+
     public AvailabilityResponse create(Long doctorId, AvailabilityRequest r) {
         User doctor = findDoctor(doctorId);
         if (!r.endTime().isAfter(r.startTime())) {

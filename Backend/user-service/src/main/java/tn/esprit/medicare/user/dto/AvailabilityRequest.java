@@ -10,7 +10,7 @@ import java.time.LocalTime;
 public record AvailabilityRequest(
         @NotNull(message = "La date est obligatoire")
         @FutureOrPresent(message = "La date ne peut pas être dans le passé")
-        @Schema(type = "string", format = "date", example = "2026-12-28") LocalDate date,
+        @Schema(type = "string", format = "date", example = "2030-12-28") LocalDate date,
         @NotNull(message = "L'heure de début est obligatoire")
         @Schema(type = "string", pattern = "HH:mm", example = "09:00") LocalTime startTime,
         @NotNull(message = "L'heure de fin est obligatoire")

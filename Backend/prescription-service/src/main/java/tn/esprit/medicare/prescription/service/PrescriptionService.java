@@ -13,6 +13,9 @@ import tn.esprit.medicare.prescription.exception.ResourceNotFoundException;
 import tn.esprit.medicare.prescription.mapper.PrescriptionMapper;
 import tn.esprit.medicare.prescription.repository.PrescriptionRepository;
 
+import tn.esprit.medicare.prescription.dto.ItemResponse;
+import tn.esprit.medicare.prescription.dto.PrescriptionItemDto;
+import tn.esprit.medicare.prescription.entity.PrescriptionItem;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -96,6 +99,56 @@ public class PrescriptionService {
         Prescription p = findOrThrow(id);
         requireIssued(p);
         repository.delete(p);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ItemResponse> items(Long id) {
+        return findOrThrow(id).getItems().stream().map(ItemResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ItemResponse getItem(Long id, Long itemId) {
+        return ItemResponse.from(findItem(findOrThrow(id), itemId));
+    }
+
+    private Prescription editable(Long id) {
+        Prescription p = em.find(Prescription.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (p == null) throw new ResourceNotFoundException("Ordonnance introuvable : " + id);
+        requireIssued(p);
+        return p;
+    }
+
+    private PrescriptionItem findItem(Prescription p, Long itemId) {
+        return p.getItems().stream().filter(i -> itemId.equals(i.getId())).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Ligne introuvable : " + itemId));
+    }
+
+    private void apply(PrescriptionItem item, PrescriptionItemDto request) {
+        item.setMedicationName(request.medicationName());
+        item.setDosage(request.dosage());
+        item.setDuration(request.duration());
+    }
+
+    public ItemResponse addItem(Long id, PrescriptionItemDto request) {
+        var p = editable(id);
+        var item = new PrescriptionItem();
+        apply(item, request);
+        p.addItem(item);
+        em.persist(item);
+        return ItemResponse.from(item);
+    }
+
+    public ItemResponse updateItem(Long id, Long itemId, PrescriptionItemDto request) {
+        var item = findItem(editable(id), itemId);
+        apply(item, request);
+        return ItemResponse.from(item);
+    }
+
+    public void removeItem(Long id, Long itemId) {
+        var p = editable(id);
+        var item = findItem(p, itemId);
+        if (p.getItems().size() == 1) throw new ConflictException("Une ordonnance doit garder au moins une ligne");
+        p.getItems().remove(item);
     }
 
     private void requireIssued(Prescription p) {

@@ -41,7 +41,11 @@ class GatewaySecurityTest {
     }
 
     static Stream<String> routes() {
-        return Stream.of("PUT PATIENT certificates/requests/2", "DELETE DOCTOR medical-records/abc", "PUT DOCTOR notifications/sample", "POST DOCTOR users/1/availabilities", "POST PATIENT appointments",
+        return Stream.of("PUT DOCTOR availabilities/1", "POST DOCTOR appointments/types",
+            "GET DOCTOR invoices/rates/1", "DELETE DOCTOR certificates/templates/1",
+            "POST DOCTOR prescriptions/1/items", "PUT DOCTOR prescriptions/1/items/2",
+            "GET DOCTOR prescriptions/1/items", "DELETE DOCTOR prescriptions/1/items/2",
+            "PUT PATIENT certificates/requests/2", "DELETE DOCTOR medical-records/abc", "PUT DOCTOR notifications/sample", "POST DOCTOR users/1/availabilities", "POST PATIENT appointments",
             "POST DOCTOR medical-records/1/consultations", "POST DOCTOR prescriptions",
             "POST DOCTOR invoices", "GET DOCTOR notification-templates",
             "POST DOCTOR forms/doctor", "POST PATIENT certificates/requests");
